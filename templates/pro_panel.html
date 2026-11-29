@@ -25,34 +25,37 @@ body.professional-area .pro-dashboard .v60-top .merchant-profile-link{white-spac
 body.fashion-store385 :is(a[href="#lanches-refeicoes322"],a[href="#combos-loja"],a[href="#adicionais"],a[href="#produtos-peso370"],#lanches-refeicoes322,#combos-loja,#peso-loja,#adicionais){display:none!important}body.fashion-store385 [data-fashion-form385] label{min-width:0}body.fashion-store385 [data-fashion-form385] input:not([type=checkbox]),body.fashion-store385 [data-fashion-form385] select{width:100%;box-sizing:border-box}body.fashion-store385 [data-fashion-form385] textarea{width:100%;min-height:80px}body.fashion-store385 [data-fashion-form385] .full{grid-column:1/-1}</style>
 
 <div class="container dashboard pro-dashboard" data-panel-day="{{today_day}}" data-merchant228>
-<header class="v60-top"><button class="btn" type="button" data-pro-menu-toggle aria-expanded="false" aria-controls="pro-edit-menu" aria-label="Abrir menu">☰</button><div><b>{{pro.display_name}}</b><small><a href="#horarios" data-nav198>{{shop_status.label}}</a></small></div><a class="btn soft merchant-profile-link" href="/p/{{pro.slug}}" rel="noopener" aria-label="Ver meu perfil público na NowUp">↗ Ver minha loja</a><a class="nu427-settings" href="#perfil" data-nav198 aria-label="Configurações da loja">⚙</a></header>
+<header class="v60-top"><button class="btn" type="button" data-pro-menu-toggle aria-expanded="false" aria-controls="pro-edit-menu" aria-label="Abrir menu">☰</button><div><b>{{pro.display_name}}</b><small><a href="#horarios" data-nav198>{{shop_status.label}}</a></small></div><a class="btn soft merchant-profile-link" href="/p/{{pro.slug}}" rel="noopener" aria-label="Ver meu perfil público na NowUp">↗ Ver minha loja</a><a class="nu427-settings" href="#ajustes-loja" data-nav198 aria-label="Configurações da loja">⚙</a></header>
 <button class="v60-shade" type="button" data-close-pro-menu aria-label="Fechar menu" hidden></button>
 <aside class="sidebar pro-sidebar" id="pro-edit-menu" aria-label="Menu da loja">
 <a class="mk228-brand" href="#inicio" data-nav198><img src="/static/nowup-logo185.png?v=196" alt="NowUp Brasil"></a>
 <button type="button" class="btn soft" data-close-pro-menu>✕ Fechar</button>
 <div class="mk228-store"><span>{{pro.display_name[:1]|upper}}</span><div><b>{{pro.display_name}}</b><small>{{pro.city}}</small></div></div>
-<h2>Menu da loja</h2>
+<h2>Operação</h2>
 <a href="#inicio" data-nav198>⌂ Início</a>
-<a href="#tutoriais395" data-nav198>📘 Tutoriais</a><a href="/painel/primeiros-passos">Aprender a montar minha loja</a>
-<a href="#pedidos-ativos" data-nav198>▤ Sala de pedidos</a><a href="/painel/caixa">▣ Abertura e fechamento de caixa</a><a href="/painel/checkout">▣ Sistema checkout</a><a href="/painel/custos">Preço de custo (opcional)</a>
-<a href="/painel/todos-produtos">▤ Produtos e Histórico</a><a href="#cardapio" data-nav198>▦ Produtos e Cadastro</a><a href="#lanches-refeicoes322" data-nav198>🍔 Lanches e refeições</a><a href="#combos-loja" data-nav198>🍻 Combos / Cadastrar combo</a>
-<a href="#categorias-loja" data-nav198>▤ Categorias</a>
-<a href="#bairros-entrega265" data-nav198>📍 Bairros atendidos</a>
+<a href="#pedidos-ativos" data-nav198>▤ Sala de pedidos</a>
+<a href="/painel/caixa">▣ Abertura e fechamento de caixa</a>
+<a href="/painel/checkout">▣ Sistema checkout</a>
+<a href="/painel/todos-produtos">▤ Produtos e Histórico</a>
+<a href="#pedidos" data-nav198>▤ Histórico de pedidos</a>
 <a href="/painel/vendas-manuais/relatorios">↗ Relatórios</a>
-<a href="#perfil" data-nav198>⌂ Minha loja</a>
-
+<h2>Montar minha loja</h2>
+<a href="#cardapio" data-nav198>▦ Cadastro</a>
+<a href="#ajustes-loja" data-nav198>⚙ Configurações</a>
+<a href="#personalizacao-loja" data-nav198>✎ Personalização</a>
+<a href="#perfil" data-nav198>♙ Perfil da loja</a>
+<h2>Ajuda</h2>
+<a href="#tutoriais395" data-nav198>▤ Tutoriais</a>
+<a href="/painel/primeiros-passos">Aprender a montar minha loja</a>
 <details class="mk228-more"><summary>Mais ferramentas</summary>
-<a href="#novo-produto" data-nav198>＋ Cadastrar produto</a><a href="#produtos-peso370" data-nav198>⚖ Produtos por peso</a>
-<a href="#adicionais" data-nav198>Ingredientes, acompanhamentos e adicionais</a>
-<a href="#adicionais">＋ Ingredientes e adicionais</a>
-<a href="#pedidos">▤ Histórico de pedidos</a>
-<a href="#comandas">▤ Comandas abertas</a>
-<a href="#whatsapp">✍ Vendas WhatsApp</a>
+<a href="#comandas" data-nav198>▤ Comandas abertas</a>
+<a href="#whatsapp" data-nav198>Vendas WhatsApp</a>
 <a href="/painel/vendas-manuais/relatorios">↗ Vendas consolidadas</a>
-<a href="#resumo">↗ Visão geral</a>
-<a href="#cardapio">▦ {{'Catálogo de produtos' if pro.offer_mode=='catalog' else 'Cardápio'}}</a>
-<a href="#clientes">♙ Clientes</a><a href="#plano">▣ Meu plano</a>
-<a href="#publicar">＋ Publicações</a><a href="#avisos-aparelho">♧ Avisos neste aparelho</a>
+<a href="#resumo" data-nav198>↗ Visão geral</a>
+<a href="#clientes" data-nav198>♙ Clientes</a>
+<a href="#plano" data-nav198>▣ Meu plano</a>
+<a href="#publicar" data-nav198>＋ Publicações</a>
+<a href="#avisos-aparelho" data-nav198>♧ Avisos neste aparelho</a>
 </details>
 <a href="/p/{{pro.slug}}" rel="noopener">↗ Ver minha loja</a>
 <form action="/sair" method="post"><button class="btn danger">Sair</button></form></aside>
@@ -64,7 +67,7 @@ body.fashion-store385 :is(a[href="#lanches-refeicoes322"],a[href="#combos-loja"]
 <nav class="nu198-grid" aria-label="Acessos principais da loja"><a class="nu198-tile" href="/painel/caixa"><span aria-hidden="true">▣</span>Abrir / fechar caixa</a><a class="nu198-tile" href="/painel/checkout"><span aria-hidden="true">▣</span>Sistema checkout</a><a class="nu198-tile" href="#tutoriais395" data-nav198><span aria-hidden="true">📘</span>Tutoriais</a><a class="nu198-tile" href="#produtos-peso370" data-nav198><span aria-hidden="true">⚖</span>Produtos por peso</a>
 <a class="nu198-tile" href="#pedidos-ativos" data-nav198><span aria-hidden="true">▤</span>Pedidos</a>
 <a class="nu198-tile" href="#produtos-loja" data-nav198><span aria-hidden="true">▦</span>Produtos</a><a class="nu198-tile" href="#lanches-refeicoes322" data-nav198><span aria-hidden="true">🍔</span>Lanches e refeições</a><a class="nu198-tile" href="#combos-loja" data-nav198><span aria-hidden="true">🍻</span>Cadastrar combo</a>
-<a class="nu198-tile" href="#perfil" data-nav198><span aria-hidden="true">⌂</span>Minha loja</a>
+<a class="nu198-tile" href="#perfil" data-nav198><span aria-hidden="true">⌂</span>Minha loja</a><a class="nu198-tile" href="#ajustes-loja" data-nav198><span aria-hidden="true">⚙</span>Configurações</a><a class="nu198-tile" href="#personalizacao-loja" data-nav198><span aria-hidden="true">✎</span>Personalização</a>
 <a class="nu198-tile" href="#relatorios" data-nav198><span aria-hidden="true">▥</span>Relatórios</a><a class="nu198-tile" href="#adicionais" data-nav198><span aria-hidden="true">＋</span>Ingredientes e acompanhamentos</a></nav>
 <details class="nu221-extra"><summary>Mais acessos de produtos</summary><nav><a class="btn soft" href="#novo-produto" data-nav198>＋ Cadastrar produto</a><a class="btn soft" href="#categorias-loja" data-nav198>Categorias e posições</a><a class="btn soft" href="#adicionais" data-nav198>Ingredientes, acompanhamentos e adicionais</a></nav></details>
 {% set daily=namespace(total=0) %}{% for order in today_orders if order.status not in ['cancelled','rejected'] %}{% set daily.total=daily.total+order.total_cents %}{% endfor %}
@@ -79,7 +82,7 @@ body.fashion-store385 :is(a[href="#lanches-refeicoes322"],a[href="#combos-loja"]
 <section id="whatsapp" class="sales109">{% set sale_channel='delivery' %}{% include 'sales109.html' %}</section>
 <script src="/static/sales109.js?v=110" defer></script>
 
-<nav class="merchant-shortcuts" aria-label="Acesso rápido da loja"><a class="btn soft" href="/p/{{pro.slug}}" rel="noopener">↗ Ver minha loja</a><a class="btn soft" href="#relatorios">📈 Ver relatórios</a><a class="btn soft" href="#perfil">⚙️ Configurações</a></nav>
+<nav class="merchant-shortcuts" aria-label="Acesso rápido da loja"><a class="btn soft" href="/p/{{pro.slug}}" rel="noopener">↗ Ver minha loja</a><a class="btn soft" href="#relatorios">📈 Ver relatórios</a><a class="btn soft" href="#ajustes-loja">⚙️ Configurações</a></nav>
 {% if pro.admission_status=='pending' %}<div class="alert">Seu cadastro está em análise pelo ADM. Você pode preparar seu painel, mas a loja ainda não aparece aos clientes.</div>{% elif pro.admission_status=='rejected' %}<div class="alert danger">Seu cadastro não foi aprovado.{% if pro.admission_reason %} {{pro.admission_reason}}{% endif %} Entre em contato com o NowUp para esclarecer informações.</div>{% endif %}
 {% if request.query_params.get('ok') %}<div class="alert success">Alterações salvas com sucesso.</div>{% endif %}
 {% if request.query_params.get('erro')=='limite-promocoes' %}<div class="alert">Você já atingiu o limite de 3 produtos em promoção. Retire um destaque antes de adicionar outro.</div>{% endif %}
@@ -127,17 +130,22 @@ body.fashion-store385 :is(a[href="#lanches-refeicoes322"],a[href="#combos-loja"]
 
 
 <section class="panel menu-manager" id="cardapio">
-<div class="nu456-hero"><h2>Produtos e Cadastro</h2><p>Cadastro completo, com a aparência nova. Combos, agrupadores, lanches, refeições, ingredientes e adicionais continuam funcionando.</p></div>
-<nav class="nu456-shortcuts" aria-label="Gestão dos produtos">
-<a class="nu456-selected" href="#novo-produto" data-nav198>＋ Cadastrar produto</a>
-<a href="/painel/todos-produtos">▤ Produtos e Histórico</a>
-<a href="#produtos-loja" data-nav198>▦ Editar produtos</a>
-<a href="#agrupadores260" data-nav198>▤ Agrupadores</a>
-<a href="#combos-loja" data-nav198>🍻 Combos</a>
-<a href="#lanches-refeicoes322" data-nav198>🍔 Lanches e refeições</a>
-<a href="#produtos-peso370" data-nav198>⚖ Por peso</a>
-<a href="#adicionais" data-nav198>＋ Adicionais</a>
-</nav>
+<div class="nu528-heading"><div><h2>Cadastro</h2><p>Produtos e Cadastro — organize os produtos, categorias, preços e promoções da sua loja.</p></div>{% if pro.is_premium and pro.offer_mode in ['menu','catalog'] %}<a class="btn primary" href="#novo-produto" data-nav198>＋ Novo produto</a>{% endif %}</div>
+{% if pro.is_premium and pro.offer_mode in ['menu','catalog'] %}
+<label class="nu528-search"><span class="sr-only">Buscar em Cadastro</span><input type="search" placeholder="Buscar em Cadastro..." data-search528></label>
+<nav class="nu528-grid" aria-label="Gestão dos produtos" data-grid528>
+<a class="nu528-card" href="/painel/todos-produtos" data-nav198><span class="nu528-icon" aria-hidden="true">▦</span><span><b>Produtos e Histórico</b><small>Consulte os produtos e alterações</small></span><span aria-hidden="true">›</span></a>
+<a class="nu528-card" href="#produtos-loja" data-nav198><span class="nu528-icon" aria-hidden="true">✎</span><span><b>Editar produtos</b><small>Altere preços, fotos e disponibilidade</small></span><span aria-hidden="true">›</span></a>
+<a class="nu528-card" href="#categorias-loja" data-nav198><span class="nu528-icon" aria-hidden="true">▤</span><span><b>Categorias e subcategorias</b><small>Organize os produtos por categorias</small></span><span aria-hidden="true">›</span></a>
+{% if pro.business_type!="fashion" %}<a class="nu528-card" href="#agrupadores260" data-nav198><span class="nu528-icon" aria-hidden="true">⊞</span><span><b>Agrupadores</b><small>Cadastre grupos e variações</small></span><span aria-hidden="true">›</span></a>
+{% endif %}{% if pro.business_type!="fashion" %}<a class="nu528-card" href="#combos-loja" data-nav198><span class="nu528-icon" aria-hidden="true">◇</span><span><b>Combos e promoções</b><small>Monte combos e ofertas</small></span><span aria-hidden="true">›</span></a>
+{% endif %}{% if pro.business_type!="fashion" %}<a class="nu528-card" href="#lanches-refeicoes322" data-nav198><span class="nu528-icon" aria-hidden="true">♧</span><span><b>Lanches e refeições</b><small>Cadastre pratos e refeições</small></span><span aria-hidden="true">›</span></a>
+{% endif %}{% if pro.business_type!="fashion" %}<a class="nu528-card" href="#produtos-peso370" data-nav198><span class="nu528-icon" aria-hidden="true">⚖</span><span><b>Produtos por peso</b><small>Venda por quilo</small></span><span aria-hidden="true">›</span></a>
+{% endif %}{% if pro.business_type!="fashion" %}<a class="nu528-card" href="#adicionais" data-nav198><span class="nu528-icon" aria-hidden="true">＋</span><span><b>Ingredientes e adicionais</b><small>Personalize opções e acompanhamentos</small></span><span aria-hidden="true">›</span></a>
+{% endif %}<a class="nu528-card" href="/painel/custos" data-nav198><span class="nu528-icon" aria-hidden="true">◎</span><span><b>Preço de custo (opcional)</b><small>Acompanhe suas margens</small></span><span aria-hidden="true">›</span></a>
+<a class="nu528-card" href="/painel/todos-produtos#lote460" data-nav198><span class="nu528-icon" aria-hidden="true">▤</span><span><b>Edição em lote</b><small>Altere vários produtos de uma vez</small></span><span aria-hidden="true">›</span></a>
+</nav><p data-empty528 hidden role="status">Nenhuma ferramenta encontrada.</p>{% endif %}
+<div data-catalog-content528><a class="nu528-back" data-catalog-back528 href="#cardapio" data-nav198>‹ Voltar ao Cadastro</a>
 {% if not pro.is_premium %}
 <div class="empty-state full"><span>🔒</span><h2>Cardápio e catálogo exigem plano com cardápio</h2><p class="muted">Seu perfil gratuito continua público com descrição, serviços, fotos e localização. Solicite um plano com cardápio para cadastrar produtos, preços, categorias e receber pedidos.</p>{% if support_link!='#' %}<a class="btn primary" href="{{support_link}}" target="_blank" rel="noopener">Solicitar plano com cardápio</a>{% endif %}</div>
 {% elif pro.offer_mode not in ['menu','catalog'] %}
@@ -245,6 +253,7 @@ body.fashion-store385 :is(a[href="#lanches-refeicoes322"],a[href="#combos-loja"]
 <p class="muted">Use “Adicionar produto”. Produtos por peso ficam na área própria.</p>
 </div>{% endfor %}</div>
 {% endif %}
+</div>
 </section>
 <section class="panel" id="peso-loja"><h2>Produtos por peso</h2><p>Cadastre e edite aqui os produtos vendidos por quilo.</p>{% if pro.is_premium and pro.offer_mode in ['menu','catalog'] %}<details class="product-create" id="produtos-peso370" {% if request.query_params.get('ok')=='peso' %}open{% endif %}><summary class="btn primary" role="button">⚖ Cadastrar produto por peso</summary>{% if request.query_params.get('ok')=='peso' %}<p role="status">Produto por peso cadastrado!</p>{% endif %}{{weight370.form(product_categories)}}</details><div class="product-admin-grid" data-weight-products>{% for product in products if product.sold_by_weight370 %}{% include 'merchant_product_card.html' %}{% else %}<p>Nenhum produto por peso cadastrado.</p>{% endfor %}</div>{% else %}<p>Disponível para planos com cardápio ou catálogo.</p>{% endif %}</section>
 {% include 'meals322.html' %}
@@ -424,7 +433,23 @@ body.fashion-store385 :is(a[href="#lanches-refeicoes322"],a[href="#combos-loja"]
 </section>
 
 {% if pro.featured or pro.in_slider %}{% endif %}
-<section class="panel" id="perfil">
+<section class="panel nu528-hub" id="ajustes-loja"><div class="nu528-heading"><div><h2>Configurações</h2><p>Defina como sua loja funciona.</p></div><span class="status-pill {% if shop_status.open %}ok{% endif %}">{{shop_status.label}}</span></div><nav class="nu528-grid" aria-label="Configurações"><a class="nu528-card" href="#horarios" data-nav198><span class="nu528-icon" aria-hidden="true">◷</span><span><b>Horários de funcionamento</b><small>Dias, horários e situação da loja</small></span><span aria-hidden="true">›</span></a>
+{% if pro.is_premium and pro.offer_mode in ["menu","catalog"] %}<a class="nu528-card" href="#entrega-pagamento" data-nav198><span class="nu528-icon" aria-hidden="true">▣</span><span><b>Entrega, retirada, Pix e pedido mínimo</b><small>Defina as condições de venda</small></span><span aria-hidden="true">›</span></a>
+{% endif %}{% if pro.is_premium and pro.offer_mode in ["menu","catalog"] %}<a class="nu528-card" href="#bairros-entrega265" data-nav198><span class="nu528-icon" aria-hidden="true">⌖</span><span><b>Bairros atendidos e frete</b><small>Taxas de entrega e prazos</small></span><span aria-hidden="true">›</span></a>
+{% endif %}<a class="nu528-card" href="/painel/cardapio/mensagens-whatsapp" data-nav198><span class="nu528-icon" aria-hidden="true">✉</span><span><b>Mensagens WhatsApp</b><small>Configure os textos de status</small></span><span aria-hidden="true">›</span></a>
+<a class="nu528-card" href="/painel/checkout" data-nav198><span class="nu528-icon" aria-hidden="true">▦</span><span><b>Sistema checkout</b><small>Configure a operação do checkout</small></span><span aria-hidden="true">›</span></a>
+<a class="nu528-card" href="/painel/caixa" data-nav198><span class="nu528-icon" aria-hidden="true">▣</span><span><b>Abertura e fechamento de caixa</b><small>Gerencie o caixa</small></span><span aria-hidden="true">›</span></a>
+<a class="nu528-card" href="#avisos-aparelho" data-nav198><span class="nu528-icon" aria-hidden="true">♧</span><span><b>Avisos de pedidos</b><small>Notificações neste aparelho</small></span><span aria-hidden="true">›</span></a>
+{% if pro.is_premium and pro.offer_mode in ["menu","catalog"] %}<a class="nu528-card" href="#aviso-carrinho" data-nav198><span class="nu528-icon" aria-hidden="true">✉</span><span><b>Mensagem no carrinho</b><small>Avise seus clientes</small></span><span aria-hidden="true">›</span></a>
+{% endif %}</nav></section><section class="panel nu528-hub" id="personalizacao-loja"><div class="nu528-heading"><div><h2>Personalização</h2><p>Cuide da aparência que seus clientes visualizam.</p></div></div><nav class="nu528-grid" aria-label="Personalização">{% if pro.slug == "adega-sede-zero" %}<a class="nu528-card" href="/painel/aparencia" data-nav198><span class="nu528-icon" aria-hidden="true">✎</span><span><b>Tema da Sede Zero</b><small>Escolha o tema da vitrine</small></span><span aria-hidden="true">›</span></a>
+{% endif %}<a class="nu528-card" href="#identidade" data-nav198><span class="nu528-icon" aria-hidden="true">▧</span><span><b>Logo, foto e capa</b><small>Identidade visual da loja</small></span><span aria-hidden="true">›</span></a>
+<a class="nu528-card" href="/painel/banners" data-nav198><span class="nu528-icon" aria-hidden="true">▧</span><span><b>Slides e banners</b><small>Gerencie os destaques visuais</small></span><span aria-hidden="true">›</span></a>
+{% if pro.is_premium and pro.offer_mode in ["menu","catalog"] %}<a class="nu528-card" href="#exibicao-produtos" data-nav198><span class="nu528-icon" aria-hidden="true">▦</span><span><b>Exibição dos produtos</b><small>Formato do carrossel e catálogo</small></span><span aria-hidden="true">›</span></a>
+{% endif %}{% if pro.is_premium and pro.offer_mode in ["menu","catalog"] %}<a class="nu528-card" href="#categorias-loja" data-nav198><span class="nu528-icon" aria-hidden="true">▤</span><span><b>Organização do catálogo</b><small>Posições de categorias</small></span><span aria-hidden="true">›</span></a>
+{% endif %}{% if pro.featured or pro.in_slider %}<a class="nu528-card" href="#publicidade" data-nav198><span class="nu528-icon" aria-hidden="true">◇</span><span><b>Imagens de divulgação</b><small>Destaques e slides liberados</small></span><span aria-hidden="true">›</span></a>
+{% endif %}<a class="nu528-card" href="/p/{{pro.slug}}" data-nav198><span class="nu528-icon" aria-hidden="true">↗</span><span><b>Ver minha loja</b><small>Visualize a loja pública</small></span><span aria-hidden="true">›</span></a>
+</nav></section>
+<section class="panel" id="perfil"><a class="nu528-back" data-profile-back528 href="#perfil" hidden>‹ Voltar</a>
 <details class="nu427-config" id="som-ajuda427"><summary>Som, avisos e orientações</summary><button class="btn soft" type="button" data-open-sound427>Opções da campainha</button><button class="btn soft" type="button" data-open-stock427>Rever lembrete de estoque</button><a class="btn v61-bell" href="#notificacoes" aria-label="Notificações">🔔<span class="v61-badge" data-notification-badge hidden>0</span></a><p>Confira o estoque e a disponibilidade antes de abrir a loja. O QR Code Pix aparece ao finalizar o pedido; confirme o recebimento no banco antes de iniciar o preparo. Se cancelar um pedido pago, devolva o valor pelo aplicativo do banco.</p><p>Pedidos da Vitrine e do link do Cardápio têm filas separadas. Os totais incluem pedidos em andamento, excluem cancelados e recusados e podem conter pedidos abertos de outros dias.</p></details>
 <details class="nu427-config" id="cadastro-ajuda427"><summary>Cadastro da loja e montagem guiada</summary><div class="completion">
 <span>
@@ -438,11 +463,11 @@ body.fashion-store385 :is(a[href="#lanches-refeicoes322"],a[href="#combos-loja"]
 <div class="section-title">
 <div>
 <span class="kicker">Todas as configurações da loja</span>
-<h2>Minha loja</h2><a class="btn soft" href="/p/{{pro.slug}}" rel="noopener">↗ Ver minha loja</a><a class="btn soft" href="/painel/banners">🖼 Slides da loja</a>
+<h2>Perfil da loja</h2><a class="btn soft" href="/p/{{pro.slug}}" rel="noopener">↗ Ver minha loja</a><a class="btn soft" href="/painel/banners">🖼 Slides da loja</a>
 </div>
 <span class="edit-chip">✏️ Editar tudo</span>
 </div>
-<p>Dados gerais, pagamentos e personalização ficam nesta mesma aba.</p><nav class="merchant-shortcuts" aria-label="Configurações da minha loja">{% if pro.slug == 'adega-sede-zero' %}<a class="btn soft" href="/painel/aparencia">🎨 Tema da Sede Zero</a>{% endif %}<a class="btn soft" href="#dados-gerais-loja" data-nav198>Dados gerais</a>{% if pro.is_premium and pro.offer_mode in ['menu','catalog'] %}<a class="btn soft" href="#entrega-pagamento" data-nav198>Pix e pedido mínimo</a><a class="btn soft" href="#bairros-entrega265" data-nav198>Entrega</a><a class="btn soft" href="#exibicao-produtos" data-nav198>Personalização</a>{% endif %}<a class="btn soft" href="#horarios" data-nav198>Horários</a><a class="btn soft" href="#identidade" data-nav198>Fotos e capa</a><a class="btn soft" href="/painel/banners">Slides e banners</a></nav><h3 id="dados-gerais-loja">Dados gerais</h3><form action="/painel/perfil" method="post">
+<p>Gerencie os dados e contatos da loja. Use Configurações para a operação e Personalização para a aparência.</p><nav class="merchant-shortcuts" aria-label="Configurações da minha loja">{% if pro.slug == 'adega-sede-zero' %}<a class="btn soft" href="/painel/aparencia">🎨 Tema da Sede Zero</a>{% endif %}<a class="btn soft" href="#dados-gerais-loja" data-nav198>Dados gerais</a>{% if pro.is_premium and pro.offer_mode in ['menu','catalog'] %}<a class="btn soft" href="#entrega-pagamento" data-nav198>Pix e pedido mínimo</a><a class="btn soft" href="#bairros-entrega265" data-nav198>Entrega</a><a class="btn soft" href="#exibicao-produtos" data-nav198>Personalização</a>{% endif %}<a class="btn soft" href="#horarios" data-nav198>Horários</a><a class="btn soft" href="#identidade" data-nav198>Fotos e capa</a><a class="btn soft" href="/painel/banners">Slides e banners</a></nav><h3 id="dados-gerais-loja">Dados gerais</h3><form action="/painel/perfil" method="post">
 <div class="grid2">
 <label>Nome da loja<input class="input" name="display_name" value="{{pro.display_name}}" required>
 </label>
@@ -611,13 +636,14 @@ body.fashion-store385 :is(a[href="#lanches-refeicoes322"],a[href="#combos-loja"]
 <script src="/static/panel-back-top.js?v=70" defer></script>
 
 <link rel="manifest" href="/static/nowup-lojista.webmanifest"><script src="/static/pro-push75.js?v=112" defer></script>
-<link rel="stylesheet" href="/static/order-review127.css?v=379"><script src="/static/order-review127.js?v=379" defer></script><link rel="stylesheet" href="/static/custom196.css?v=424"><script type="application/json" id="ingredient-catalog320">{{ingredient_catalog320|default([])|tojson}}</script><script type="application/json" id="included-catalog195">{{included_catalog195|tojson}}</script><script type="application/json" id="pair-catalog328">{{pair_catalog328|tojson}}</script><script type="application/json" id="combo-catalog298">{{combo_catalog298|tojson}}</script><script defer src="/static/combo-prices303.js?v=304"></script><script defer src="/static/combo-editor301.js?v=443"></script><script defer src="/static/custom196.js?v=424"></script><link rel="stylesheet" href="/static/pro198.css?v=198"><script defer src="/static/pro198.js?v=376"></script>
+<link rel="stylesheet" href="/static/order-review127.css?v=379"><script src="/static/order-review127.js?v=379" defer></script><link rel="stylesheet" href="/static/custom196.css?v=424"><script type="application/json" id="ingredient-catalog320">{{ingredient_catalog320|default([])|tojson}}</script><script type="application/json" id="included-catalog195">{{included_catalog195|tojson}}</script><script type="application/json" id="pair-catalog328">{{pair_catalog328|tojson}}</script><script type="application/json" id="combo-catalog298">{{combo_catalog298|tojson}}</script><script defer src="/static/combo-prices303.js?v=304"></script><script defer src="/static/combo-editor301.js?v=443"></script><script defer src="/static/custom196.js?v=424"></script><link rel="stylesheet" href="/static/pro198.css?v=198"><script defer src="/static/pro198.js?v=528"></script>
 
 <link rel="stylesheet" href="/static/compact200.css?v=324"><script defer src="/static/meal-groups324.js?v=365"></script><script defer src="/static/compact200.js?v=410"></script><script defer src="/static/notification-status200.js?v=404"></script><link rel="stylesheet" href="/static/pro221.css?v=221"><link rel="stylesheet" href="/static/merchant228.css?v=228"><script defer src="/static/merchant228.js?v=427-406"></script><link rel="stylesheet" href="/static/merchant-feedback270.css?v=270"><script defer src="/static/merchant-feedback270.js?v=270"></script>
 <link rel="stylesheet" href="/static/promotions285.css?v=285"><script defer src="/static/promotions285.js?v=285"></script>
 <link rel="stylesheet" href="/static/ingredient-gallery357.css?v=357"><script defer src="/static/ingredient-gallery357.js?v=363"></script>
 <link rel="stylesheet" href="/static/product-editor410.css?v=410"><script src="/static/product-editor410.js?v=456" defer></script><link rel="stylesheet" href="/static/product-unified456.css?v=456">
 <script src="/static/costs413.js?v=456" defer></script>
+<link rel="stylesheet" href="/static/merchant-professional528.css?v=528"><script defer src="/static/merchant-professional528.js?v=528"></script>
 {% endblock %}
 
 

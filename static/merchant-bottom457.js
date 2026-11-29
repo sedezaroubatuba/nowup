@@ -13,7 +13,7 @@
   });
  }
  window.addEventListener('hashchange',sync);window.addEventListener('popstate',sync);
- window.addEventListener('nowup:panelnavigate',sync);
+ window.addEventListener('nowup:panelnavigate',sync);window.addEventListener('nowup:merchant-tab528',sync);
  nav.addEventListener('click',event=>{
   const a=event.target.closest('a[href]');
   if(!a||location.pathname!=='/painel')return;

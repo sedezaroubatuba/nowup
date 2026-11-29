@@ -22,6 +22,50 @@
    sections.forEach(s=>{const visible=visibleIds.includes(s.id);s.dataset.visible198=String(visible);s.hidden=!visible;s.style.setProperty('display',visible?(s.id==='estatisticas'?'grid':'block'):'none','important');});
    for(let e=target;e&&e!==main;e=e.parentElement)if(e.tagName==='DETAILS')e.open=true;
    document.querySelectorAll('a[data-nav198],.pro-sidebar a[href^="#"]').forEach(a=>{const active=a.hash==='#'+key||(a.hash==='#produtos-loja'&&parent.id==='cardapio')||(a.hash==='#perfil'&&parent.id==='perfil')||(a.hash==='#produtos-peso370'&&parent.id==='peso-loja')||(a.hash==='#adicionais'&&parent.id==='adicionais');if(active)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current');});
+   // Keep the real forms and legacy URLs; display only the selected subsection.
+   root.querySelectorAll('[data-hide528]').forEach(e=>e.removeAttribute('data-hide528'));
+   const catalog=document.getElementById('cardapio');
+   const content=catalog?.querySelector('[data-catalog-content528]');
+   if(content && parent===catalog){
+    if(key==='cardapio' && catalog.querySelector('[data-grid528]')) content.setAttribute('data-hide528','');
+    else if(content.contains(target)){
+     Array.from(content.children).forEach(e=>{
+      if(!e.contains(target) && !e.matches('script,link,style,[data-catalog-back528]')) e.setAttribute('data-hide528','');
+     });
+    }
+   }
+   const configKeys=['horarios','entrega-pagamento','bairros-entrega265','avisos-aparelho','aviso-carrinho'];
+   const visualKeys=['identidade','exibicao-produtos','publicidade'];
+   const profileBack=document.querySelector('[data-profile-back528]');
+   if(profileBack)profileBack.hidden=true;
+   if(parent.id==='perfil' && key==='perfil'){
+    const groups=parent.querySelector('.nu-store-config-groups');
+    if(groups){
+     Array.from(groups.children).forEach(e=>{
+      if(!e.querySelector('#plano,#cardapio-independente'))e.setAttribute('data-hide528','');
+     });
+    }
+    parent.querySelector('.merchant-shortcuts')?.setAttribute('data-hide528','');
+   }
+   if(parent.id==='perfil' && [...configKeys,...visualKeys,'plano','cardapio-independente'].includes(key)){
+    const groups=parent.querySelector('.nu-store-config-groups');
+    if(groups?.contains(target)){
+     Array.from(parent.children).forEach(e=>{if(e!==groups&&!e.matches('script,link,style,[data-profile-back528]'))e.setAttribute('data-hide528','');});
+     Array.from(groups.children).forEach(e=>{if(!e.contains(target)&&!e.matches('script,link,style'))e.setAttribute('data-hide528','');});
+     if(profileBack){
+      profileBack.hidden=false;
+      profileBack.href=configKeys.includes(key)?'#ajustes-loja':visualKeys.includes(key)?'#personalizacao-loja':'#perfil';
+      profileBack.textContent='‹ Voltar';
+     }
+    }
+   }
+   // Highlight parent destinations while browsing their forms.
+   const activeSection=parent.id==='cardapio'||['peso-loja','adicionais','combos-loja','lanches-refeicoes322'].includes(parent.id)?'cardapio':
+    configKeys.includes(key)?'ajustes-loja':visualKeys.includes(key)?'personalizacao-loja':parent.id;
+   root.querySelectorAll('.pro-sidebar a[href^="#"]').forEach(a=>{
+    if(a.hash==='#'+activeSection || a.hash==='#'+key)a.setAttribute('aria-current','page');
+    else a.removeAttribute('aria-current');
+   });
    root.classList.add('show-full-dashboard');
    close();if(scroll)requestAnimationFrame(()=>target.scrollIntoView({block:'start',behavior:'auto'}));
    return true;
@@ -37,7 +81,7 @@
    if(root.contains(node)&&node.matches('[data-close-pro-menu]')){event.preventDefault();event.stopImmediatePropagation();close();return;}
    if(node.matches('[data-panel-back-top]')){event.preventDefault();event.stopImmediatePropagation();window.scrollTo({top:0,behavior:'smooth'});return;}
    if(node.tagName==='A'&&(root.contains(node)||node.closest('.nu198-bottom'))&&node.getAttribute('href')?.startsWith('#')){
-    if(navigate(node.hash)){event.preventDefault();event.stopImmediatePropagation();if(location.hash!==node.hash)history.pushState(null,'',node.hash);}
+    if(navigate(node.hash)){event.preventDefault();event.stopImmediatePropagation();if(location.hash!==node.hash)history.pushState(null,'',node.hash);window.dispatchEvent(new Event('nowup:merchant-tab528'));}
    }
   },true);
   window.addEventListener('hashchange',()=>navigate(location.hash));
