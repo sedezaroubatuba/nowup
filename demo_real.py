@@ -97,12 +97,16 @@ def use_asset(seg,p):
     mapping={'restaurante':0,'comida-brasileira':0,'marmitaria':0,'lanchonete':1,'hamburgueria':1,'pizzaria':2,'comida-japonesa':3,'comida-arabe':4,'comida-chinesa':5,'comida-coreana':6,'comida-italiana':7,'comida-mexicana':8,'acai':9,'sorveteria':10,'confeitaria':11,'chocolateria':11,'padaria':12,'cafeteria':12,'sucos-e-vitaminas':13,'bebidas-e-distribuidoras':14,'supermercado':15,'mercearia':15,'conveniencia':15,'pet-shop':16,'veterinaria':17,'drogaria':18,'perfumaria':18,'higiene-e-limpeza':19,'eletronicos':20,'papelaria':21,'presentes-e-flores':22,'brinquedos':23,'roupas-e-calcados':24,'utilidades-domesticas':25,'esportes-e-lazer':26,'artesanato':27,'ferragens-e-construcao':28,'autopecas':29,'hortifruti':30,'acougue':31}
     cat=normalize(p.get('cat',''));name=normalize(p.get('name',''))
     i=13 if any(k in name for k in ('suco','agua mineral','refrigerante')) else mapping.get(seg,0 if seg.startswith('comida') else 1 if seg in ('pastelaria','salgados','crepes-e-tapiocas') else 0)
-    return f'demo-photo-{i}.jpg'
+    variants={'pizzaria':(('calabresa',32),('margherita',33),('frango',34),('quatro queijos',35)),'comida-japonesa':(('temaki',37),('hot roll',38),('sashimi',39),('sushi',36)),'lanchonete':(('cachorro quente',42),('batata frita',43),('x-salada',40),('sanduiche',40)),'hamburgueria':(('smash',41),('batata frita',43),('cheeseburger',40)),'confeitaria':(('bolo',44),('brownie',45),('torta',46),('brigadeiro',47)),'chocolateria':(('bombom',47),('trufa',47))}
+    for word,variant in variants.get(seg,()):
+        if word in name:i=variant;break
+    return f'demo-photo-{i}.jpg' 
 def seed():
     from PIL import Image,ImageDraw,ImageFont
     import shutil
-    for name,encoded in json.loads((ROOT/'demo-real/assets.json').read_text()).items():
-        (m.UPLOAD_DIR/name).write_bytes(base64.b64decode(encoded))
+    for asset_file in ('assets.json','assets-extra.json'):
+        for name,encoded in json.loads((ROOT/'demo-real'/asset_file).read_text()).items():
+            (m.UPLOAD_DIR/name).write_bytes(base64.b64decode(encoded))
     # Reconstitute the read-only image allowlist on restart.
     if (DEMO/'public-images.json').exists():
         public_photos.update(json.loads((DEMO/'public-images.json').read_text()))
@@ -113,6 +117,7 @@ def seed():
     hours=json.dumps({d:{'enabled':True,'start':'00:00','end':'23:59'} for d in m.DAYS})
     areas=['Estufa II','Centro','Itaguá','Perequê-Açu']
     now=m.now_iso()
+    inaccessible_hash=m.hash_password(secrets.token_urlsafe(48))
     with m.db() as c:
         c.execute("UPDATE professionals SET blocked=1")
         c.execute("INSERT OR REPLACE INTO site_settings(key,value) VALUES('marketplace_categories512','1')")
@@ -123,7 +128,7 @@ def seed():
         for idx,s in enumerate([dict(id='adega-sede-zero',name='ADEGA SEDE ZERO',seg='bebidas-e-distribuidoras',products=real,fees=[400,600,800,500],mins=30,open=True)]+SEED['stores']):
             category=c.execute('SELECT id FROM categories WHERE slug=?',(s['seg'],)).fetchone()
             if not category:raise RuntimeError('Missing demo segment '+s['seg'])
-            uid=c.execute("INSERT INTO users(role,name,email,password_hash,phone,email_verified,is_active,created_at) VALUES('professional',?,?,?,'11900000000',1,1,?)",(s['name'],f'demo-store-{idx}@example.invalid',m.hash_password(secrets.token_urlsafe(24)),now)).lastrowid
+            uid=c.execute("INSERT INTO users(role,name,email,password_hash,phone,email_verified,is_active,created_at) VALUES('professional',?,?,?,'11900000000',1,1,?)",(s['name'],f'demo-store-{idx}@example.invalid',inaccessible_hash,now)).lastrowid
             avatar=logo if idx==0 else f'demo-logo-{idx}.jpg'
             if idx:
                 color=['#6d28d9','#126f77','#b45309','#254e8d','#9d2257','#257443'][idx%6]
@@ -145,7 +150,7 @@ def seed():
                    VALUES(?,?,?,?,?,?,1,99,?,?,?,?,?)''',(pid,p['name'],p['cat'],p['price'],p.get('promo',0),f,int(p.get('combo',False)),int(p.get('cold',False) or 'cerveja' in normalize(p['name'])),int(p.get('weight',False)),now,now))
         c.execute("INSERT INTO site_settings(key,value) VALUES('demo_real_seeded','1')")
         c.commit()
-    logging.info('NowUp demo: 159 fictitious stores, 1590 products, Sede Zero %s: %d products',source,len(real))
+    logging.getLogger('uvicorn.error').info('NowUp demo: 159 fictitious stores, 1590 products, Sede Zero %s: %d products',source,len(real))
 app.router.add_event_handler('startup',seed)
 
 def safe_next(v):
