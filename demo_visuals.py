@@ -7,6 +7,7 @@ ROOT = Path(__file__).resolve().parent
 MAP = json.loads((ROOT / "demo-real" / "visual-map.json").read_text())
 PHOTOS = MAP["products"]
 PROFILES = MAP["profiles"]
+COVERS = MAP.get("covers",{})
 
 def norm(value):
     return re.sub(r"[^a-z0-9]+", " ", unicodedata.normalize("NFKD", str(value).lower()).encode("ascii", "ignore").decode()).strip()
@@ -146,4 +147,5 @@ def make_stores(source, real):
         alternate=A.get(norm(profile_name+f" #{rank}"),"")
         representative=s["products"][min(rank-1,3)].get("visual_img","")
         s["visual_avatar"]=avatar if rank==1 and avatar else alternate or representative or avatar
+        s["visual_cover"]=COVERS.get(seg,"")
     return stores

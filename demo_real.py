@@ -115,7 +115,7 @@ def seed():
         public_photos.update(json.loads((DEMO/'public-images.json').read_text()))
     with m.db() as c:
         previously_seeded=bool(c.execute("SELECT 1 FROM site_settings WHERE key='demo_real_seeded'").fetchone())
-        if previously_seeded and c.execute("SELECT 1 FROM site_settings WHERE key='demo_visual_catalog_v1'").fetchone():return
+        if previously_seeded and c.execute("SELECT 1 FROM site_settings WHERE key='demo_visual_catalog_v2'").fetchone():return
     real,logo,source=public_catalog()
     demo_stores=make_stores(SEED['stores'],real)
     (DEMO/'public-images.json').write_text(json.dumps(sorted(public_photos)))
@@ -130,7 +130,7 @@ def seed():
                 if not row:continue
                 pid=row[0]
                 avatar=s.get('visual_avatar')
-                if avatar:c.execute("UPDATE professionals SET avatar_filename=? WHERE id=?",(avatar,pid))
+                if avatar:c.execute("UPDATE professionals SET avatar_filename=?,cover_filename=? WHERE id=?",(avatar,s.get('visual_cover') or avatar,pid))
                 for p in s['products']:
                     f=use_asset(s['seg'],p)
                     c.execute('INSERT OR IGNORE INTO product_categories(professional_id,name,created_at) VALUES(?,?,?)',(pid,p['cat'],now))
@@ -140,7 +140,7 @@ def seed():
                     else:
                         c.execute('''INSERT INTO products(professional_id,name,category,price_cents,promo_price_cents,image_filename,available,max_quantity,is_combo256,sold_cold,sold_by_weight370,created_at,updated_at)
                            VALUES(?,?,?,?,?,?,1,99,?,?,?,?,?)''',(pid,p['name'],p['cat'],p['price'],p.get('promo',0),f,int(p.get('combo',False)),int(p.get('cold',False)),int(p.get('weight',False)),now,now))
-            c.execute("INSERT OR REPLACE INTO site_settings(key,value) VALUES('demo_visual_catalog_v1','1')")
+            c.execute("INSERT OR REPLACE INTO site_settings(key,value) VALUES('demo_visual_catalog_v2','1')")
             c.commit()
         return
     inaccessible_hash=m.hash_password(secrets.token_urlsafe(48))
@@ -166,6 +166,7 @@ def seed():
             food=SEGMENT_TO_GROUP[s['seg']]['name'] in ('Refeições','Lanches','Pizzas','Sabores do mundo','Açaí e sorvetes','Doces','Padarias e cafés')
             pid=c.execute("""INSERT INTO professionals(user_id,slug,display_name,city,neighborhood,description,services,created_at,business_type,plan_active,is_premium,offer_mode,admission_status,is_demo,avatar_filename,business_hours,business_status,featured,verified,allows_delivery,allows_pickup,delivery_fee_cents,minimum_order_cents,prep_minutes,pix_key,pix_key_type,pix_receiver_name,pix_receiver_city,whatsapp)
                 VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,1,1,?,0,?,'DEMO-SEM-VALOR','','DEMONSTRAÇÃO','Ubatuba','')""",(uid,s['id'],s['name'],'Ubatuba',areas[idx%4],'Cópia do catálogo público para demonstração' if idx==0 else 'Loja fictícia para demonstração',s['name'],now,'restaurant' if food else 'store','completo',1,'menu' if food else 'catalog','approved',0,avatar,hours,'open' if s.get('open',True) else 'temporarily_closed',int(idx==0),int(idx==0),s['fees'][0],s['mins'])).lastrowid
+            if idx and s.get('visual_cover'):c.execute('UPDATE professionals SET cover_filename=? WHERE id=?',(s['visual_cover'],pid))
             c.execute('INSERT INTO professional_categories(professional_id,category_id) VALUES(?,?)',(pid,category[0]))
             for a,fee in zip(areas,s['fees']):
                 c.execute('INSERT OR IGNORE INTO professional_delivery_zones(professional_id,name,name_key,fee_cents,eta_minutes,active) VALUES(?,?,?,?,?,1)',(pid,a,m.zone_key89(a),fee,s['mins']))
@@ -175,7 +176,7 @@ def seed():
                 c.execute('''INSERT INTO products(professional_id,name,category,price_cents,promo_price_cents,image_filename,available,max_quantity,is_combo256,sold_cold,sold_by_weight370,created_at,updated_at)
                    VALUES(?,?,?,?,?,?,1,99,?,?,?,?,?)''',(pid,p['name'],p['cat'],p['price'],p.get('promo',0),f,int(p.get('combo',False)),int(p.get('cold',False) or 'cerveja' in normalize(p['name'])),int(p.get('weight',False)),now,now))
         c.execute("INSERT INTO site_settings(key,value) VALUES('demo_real_seeded','1')")
-        c.execute("INSERT OR REPLACE INTO site_settings(key,value) VALUES('demo_visual_catalog_v1','1')")
+        c.execute("INSERT OR REPLACE INTO site_settings(key,value) VALUES('demo_visual_catalog_v2','1')")
         c.commit()
     logging.getLogger('uvicorn.error').info('NowUp demo: %d fictitious stores, %d products, Sede Zero %s: %d products',len(demo_stores),sum(len(s['products']) for s in demo_stores),source,len(real))
 app.router.add_event_handler('startup',seed)
@@ -229,7 +230,7 @@ def demo_delivery(request:Request,bairro:str='Estufa II',ordenar:str='taxa'):
 @app.get('/demo/status')
 def demo_status():
     with m.db() as c:
-        return {'mode':'demo','stores':c.execute("SELECT count(*) FROM professionals WHERE blocked=0").fetchone()[0],'fictional_products':c.execute("SELECT count(*) FROM products p JOIN professionals s ON s.id=p.professional_id WHERE s.slug LIKE 'demo159-%'").fetchone()[0],'sede_zero_products':c.execute("SELECT count(*) FROM products p JOIN professionals s ON s.id=p.professional_id WHERE s.slug='adega-sede-zero'").fetchone()[0],'catalog_source':m.get_settings(c).get('demo_real_catalog_source'), 'visual_catalog':m.get_settings(c).get('demo_visual_catalog_v1'), 'fictional_photo_profiles':c.execute("SELECT count(*) FROM professionals WHERE slug LIKE 'demo159-%' AND avatar_filename IS NOT NULL AND avatar_filename NOT LIKE 'demo-logo-%' AND avatar_filename != ''").fetchone()[0], 'fictional_combos':c.execute("SELECT count(*) FROM products p JOIN professionals s ON s.id=p.professional_id WHERE s.slug LIKE 'demo159-%' AND p.is_combo256=1").fetchone()[0], 'fictional_promotions':c.execute("SELECT count(*) FROM products p JOIN professionals s ON s.id=p.professional_id WHERE s.slug LIKE 'demo159-%' AND p.promo_price_cents>0").fetchone()[0]}
+        return {'mode':'demo','stores':c.execute("SELECT count(*) FROM professionals WHERE blocked=0").fetchone()[0],'fictional_products':c.execute("SELECT count(*) FROM products p JOIN professionals s ON s.id=p.professional_id WHERE s.slug LIKE 'demo159-%'").fetchone()[0],'sede_zero_products':c.execute("SELECT count(*) FROM products p JOIN professionals s ON s.id=p.professional_id WHERE s.slug='adega-sede-zero'").fetchone()[0],'catalog_source':m.get_settings(c).get('demo_real_catalog_source'), 'visual_catalog':m.get_settings(c).get('demo_visual_catalog_v2'), 'fictional_photo_profiles':c.execute("SELECT count(*) FROM professionals WHERE slug LIKE 'demo159-%' AND avatar_filename IS NOT NULL AND avatar_filename NOT LIKE 'demo-logo-%' AND avatar_filename != ''").fetchone()[0], 'fictional_combos':c.execute("SELECT count(*) FROM products p JOIN professionals s ON s.id=p.professional_id WHERE s.slug LIKE 'demo159-%' AND p.is_combo256=1").fetchone()[0], 'fictional_promotions':c.execute("SELECT count(*) FROM products p JOIN professionals s ON s.id=p.professional_id WHERE s.slug LIKE 'demo159-%' AND p.promo_price_cents>0").fetchone()[0]}
 @app.post('/demo/pagar/{token}')
 def pay_demo(request:Request,token:str):
     u=m.current_user(request)
