@@ -90,6 +90,7 @@ if pos!=-1:home=home[:pos]+group_nav+home[pos:]
 tracking=(ROOT/'templates/order_tracking.html').read_text()
 tracking=tracking.replace('O QR Code não confirma o recebimento do Pix. A loja confere o pagamento. Confira o destinatário antes de pagar.','QR Code de teste: não use aplicativo bancário. Nenhuma transferência será realizada.')
 tracking=tracking.replace('{% if order.pix_key %}<h3>Pix da loja</h3>','{% if order.pix_key %}<h3>Pix simulado · sem valor real</h3>')
+tracking=tracking.replace('{% if pix %}<div data-pix-payment','{% if pix %}<div style="text-align:center;padding:12px;background:#f3e8ff;border-radius:12px"><img alt="QR Code de demonstração, sem valor financeiro" src="{{pix.qr_image}}" style="width:min(230px,100%);height:auto"><p><strong>QR Code fictício — não é Pix bancário</strong></p><code style="overflow-wrap:anywhere">{{pix.payload}}</code></div><div data-pix-payment')
 tracking=tracking.replace('<button type="button" class="btn primary" data-open-conversa377>Anexar comprovante na conversa</button>','{% if review_customer %}<form method="post" action="/demo/pagar/{{order.tracking_token}}"><button class="btn primary" type="submit">Simular pagamento</button></form>{% endif %}')
 m.templates.env.loader=ChoiceLoader([DictLoader({'base.html':base,'home.html':home,'order_tracking.html':tracking}),m.templates.env.loader])
 m.templates.env.globals['demo_groups']=GROUPS
@@ -203,7 +204,7 @@ def pay_demo(request:Request,token:str):
         if not u or not o or o['customer_id']!=u['id'] or o['payment_method']!='pix' or o['status']!='awaiting_payment':raise HTTPException(403)
         uid=c.execute('SELECT user_id FROM professionals WHERE id=?',(o['professional_id'],)).fetchone()[0]
         c.execute('INSERT INTO order_payment_checks401(order_id,checked_by,amount_cents,checked_at) VALUES(?,?,?,?) ON CONFLICT(order_id) DO UPDATE SET checked_at=excluded.checked_at',(o['id'],uid,o['total_cents'],m.now_iso()))
-        c.execute("UPDATE orders SET status='new',updated_at=? WHERE id=?",(m.now_iso(),o['id']));c.commit()
+        c.execute("UPDATE orders SET status='confirmed',updated_at=? WHERE id=?",(m.now_iso(),o['id']));c.execute("INSERT INTO order_status_history(order_id,status,created_at) VALUES(?,?,?)",(o['id'],'confirmed',m.now_iso()));c.commit()
     return RedirectResponse('/pedido/'+token,303)
 
 @app.middleware('http')
