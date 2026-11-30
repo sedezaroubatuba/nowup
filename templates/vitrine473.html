@@ -1,3 +1,5 @@
+<link rel="stylesheet" href="/static/marketplace-categories533.css?v=533">
+{% import 'marketplace_category533.html' as nu533 with context %}
 <link rel="stylesheet" href="/static/vitrine473.css?v=510">
 <link rel="stylesheet" href="/static/cart-bag366.css?v=367">
 <script defer src="/static/cart-bag366.js?v=366"></script>
@@ -40,7 +42,7 @@
 {% endfor %}</nav>
 <section class="nu510-stores{% if not multi %} nu513-single-store{% endif %}" id="nu510-stores">
 {% if marketplace_categories_enabled %}
-<nav class="nu512-store-categories" aria-label="Categorias de lojas"><a href="/lojas?city={{city|urlencode}}">Todas</a>{% for cat in marketplace_categories532|default(categories) %}<a href="/?city={{city|urlencode}}&amp;store_category={{cat.slug|urlencode}}">{{category_icon230(cat.name,cat.icon)}} {{cat.name}}</a>{% endfor %}</nav>
+{% if marketplace_categories532|default(categories) %}<div class="nu533-category-heading"><h2>Categorias de lojas</h2><a href="/lojas?city={{city|urlencode}}">Ver todas ›</a></div><nav class="nu533-category-grid" aria-label="Categorias de lojas">{% for cat in (marketplace_categories532|default(categories))[:8] %}{{ nu533.tile(cat,city,false,store_category) }}{% endfor %}</nav>{% endif %}
 {% endif %}
 <header class="vitrine-shelf-heading"><h2>Lojas perto de você</h2><button type="button" class="nu512-filter-open" data-nu512-filter>Filtrar lojas ⌄</button></header>
 <dialog id="nu512-store-filter" class="nu512-filter-dialog" aria-labelledby="nu512-filter-title"><form action="/" method="get">

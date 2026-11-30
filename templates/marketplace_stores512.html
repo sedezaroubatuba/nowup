@@ -2,6 +2,9 @@
 {% block title %}Todas as lojas · NowUp{% endblock %}
 {% block body_class %}marketplace-directory512{% endblock %}
 {% block content %}
+<link rel="stylesheet" href="/static/marketplace-categories533.css?v=533">
+{% import 'marketplace_category533.html' as nu533 with context %}
+
 <main class="nu512-directory">
 <header><a class="nu512-back" href="/?city={{city|urlencode}}">‹ Início</a><h1>Todas as lojas</h1><p>{{shops512|length}} {{'loja disponível' if shops512|length==1 else 'lojas disponíveis'}} · {{city}}</p></header>
 <form class="nu512-directory-filters" action="/lojas" method="get">
@@ -13,7 +16,7 @@
 <label class="nu512-check"><input type="checkbox" name="open_now" value="1" {% if open_now=='1' %}checked{% endif %}> Abertas agora</label>
 <button class="nu512-apply" type="submit">Filtrar</button>
 </div></form>
-{% if marketplace_categories_enabled %}<nav class="nu512-store-categories" aria-label="Categorias de lojas"><a href="/lojas?city={{city|urlencode}}">Todas</a>{% for cat in marketplace_categories532|default(categories) %}<a href="/lojas?city={{city|urlencode}}&amp;category={{cat.slug|urlencode}}">{{category_icon230(cat.name,cat.icon)}} {{cat.name}}</a>{% endfor %}</nav>{% endif %}
+{% if marketplace_categories_enabled %}<nav class="nu533-category-grid" aria-label="Categorias de lojas">{% for cat in marketplace_categories532|default(categories) %}{{ nu533.tile(cat,city,true,category) }}{% endfor %}</nav>{% endif %}
 {% if category %}<p><a class="nu512-back" href="/?city={{city|urlencode}}&amp;store_category={{category|urlencode}}">Ver produtos desta categoria ›</a></p>{% endif %}<div class="nu512-directory-grid">
 {% for shop in shops512 %}<article><a class="nu512-directory-logo" href="/p/{{shop.slug|urlencode}}{{'/menu' if shop.has_menu else ''}}">{% if shop.avatar_filename %}<img src="/uploads/{{shop.avatar_filename|urlencode}}" alt="{{shop.display_name}}">{% else %}<span>▦</span>{% endif %}</a><div><h2>{{shop.display_name}}</h2><small class="nu512-shop-status">{{shop.shop_status.label}}</small><a class="nu512-enter" href="/p/{{shop.slug|urlencode}}{{'/menu' if shop.has_menu else ''}}">Entrar na loja ›</a></div></article>{% else %}<p class="nu512-directory-empty">Nenhuma loja encontrada com esses filtros. <a href="/lojas?city={{city|urlencode}}">Limpar filtros</a></p>{% endfor %}
 </div></main>
