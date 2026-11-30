@@ -10,6 +10,7 @@ import nowup_categories230
 import nowup_subcategories448
 import nowup_groups260
 import nowup_vitrine473
+import nowup_marketplace532
 import nowup_ingredients320
 import nowup_included195
 from nowup_custom192 import parse_config, save_config, charge_options, validate_customization, bind_combo_products
@@ -808,6 +809,7 @@ def init_db():
         for order, (name, icon) in enumerate(initial_categories, 1):
             conn.execute("INSERT INTO categories(name,slug,icon,sort_order,active) VALUES(?,?,?,?,1)",
                          (name, slugify(name), icon, order))
+    nowup_marketplace532.seed(conn)
     conn.execute("INSERT OR IGNORE INTO site_settings(key,value) VALUES('category_catalog_v2','1')")
     conn.execute("INSERT OR IGNORE INTO site_settings(key,value) VALUES('v52_food_catalog','1')")
     # Preservar perfis fictícios existentes, inclusive bancos sem a antiga marca.
@@ -955,8 +957,12 @@ def home(request: Request, q: str="", city: str="", category: str="", business_t
     city = city.strip() or cities[0]
     params=[]; where=["p.blocked=0 AND p.admission_status='approved'", public_business_scope()]
     category_filter_enabled = settings.get("marketplace_categories512", "0") == "1"
-    if not category_filter_enabled:
+    public_categories532=nowup_marketplace532.eligible(conn,city,settings,public_business_scope())
+    if not category_filter_enabled: public_categories532=[r for r in public_categories532 if r["slug"] not in nowup_marketplace532.BY_SLUG]
+    if not category_filter_enabled or store_category not in {r["slug"] for r in public_categories532}:
         store_category = ""
+    if category in nowup_marketplace532.BY_SLUG and (not category_filter_enabled or category not in {r["slug"] for r in public_categories532}):
+        category=""
     if store_category:
         where.append("EXISTS(SELECT 1 FROM professional_categories pc512 JOIN categories c512 ON c512.id=pc512.category_id WHERE pc512.professional_id=p.id AND c512.active=1 AND c512.slug=?)")
         params.append(store_category)
@@ -1025,7 +1031,7 @@ def home(request: Request, q: str="", city: str="", category: str="", business_t
     groups, chocolates, showcase_products = nowup_vitrine473.marketplace_shelves(conn, visible_menu_stores)
     platform_banners498 = nowup_home210.active_banners(conn)
     conn.close()
-    response=templates.TemplateResponse("home.html", context(request, platform_banners498=platform_banners498, professionals=rows, marketplace_stores=marketplace_stores, marketplace_categories_enabled=category_filter_enabled, store_category=store_category, visible_stores=visible_stores, menu_stores=menu_stores, selected_store=selected_store, showcase_store=showcase_store, showcase_groups=groups, chocolates=chocolates, showcase_products=showcase_products, rotating_stores=rotating_stores[:12], catalog_stores=catalog_stores[:12], recent_orders=recent_orders, status_labels=ORDER_STATUS_LABELS, open_now=open_now, restaurants=restaurants, offers=offers, recommended=recommended, favorite_ids=favorite_ids, posts=posts, q=q, city=city, category=category, business_type=business_type, active_cities=cities, people_today=people_today, has_home_filter=bool(q or category or business_type)))
+    response=templates.TemplateResponse("home.html", context(request, platform_banners498=platform_banners498, professionals=rows, marketplace_stores=marketplace_stores, marketplace_categories_enabled=category_filter_enabled, marketplace_categories532=public_categories532, store_category=store_category, visible_stores=visible_stores, menu_stores=menu_stores, selected_store=selected_store, showcase_store=showcase_store, showcase_groups=groups, chocolates=chocolates, showcase_products=showcase_products, rotating_stores=rotating_stores[:12], catalog_stores=catalog_stores[:12], recent_orders=recent_orders, status_labels=ORDER_STATUS_LABELS, open_now=open_now, restaurants=restaurants, offers=offers, recommended=recommended, favorite_ids=favorite_ids, posts=posts, q=q, city=city, category=category, business_type=business_type, active_cities=cities, people_today=people_today, has_home_filter=bool(q or category or business_type)))
     response = attach_food_assets(response)
     # A home deve buscar a identidade atual das lojas em cada acesso.
     response.headers["Cache-Control"] = "private, no-store"
@@ -1041,7 +1047,8 @@ def marketplace_stores512(request: Request, city: str="", q: str="", category: s
         cities=active_cities(settings)
         city=city.strip() or cities[0]
         enabled=settings.get("marketplace_categories512","0")=="1"
-        if not enabled: category=""
+        public_categories532=nowup_marketplace532.eligible(conn,city,settings,public_business_scope())
+        if not enabled or category not in {r["slug"] for r in public_categories532}: category=""
         where=["p.blocked=0 AND p.admission_status='approved'", public_business_scope(), "p.city LIKE ?"]
         params=[f"%{city}%"]
         if q.strip():
@@ -1059,7 +1066,7 @@ def marketplace_stores512(request: Request, city: str="", q: str="", category: s
         elif sort!="name": rows.sort(key=lambda r:(not bool(r["shop_status"]["open"]),str(r["display_name"]).casefold()))
     finally:
         conn.close()
-    return templates.TemplateResponse("marketplace_stores512.html",context(request,shops512=rows,city=city,q=q,category=category,open_now=open_now,sort=sort,marketplace_categories_enabled=enabled,active_cities=cities))
+    return templates.TemplateResponse("marketplace_stores512.html",context(request,shops512=rows,city=city,q=q,category=category,open_now=open_now,sort=sort,marketplace_categories_enabled=enabled,marketplace_categories532=public_categories532,active_cities=cities))
 
 @app.get("/profissionais", response_class=HTMLResponse)
 def professionals(request: Request, category: str="", city: str="", neighborhood: str="", cep: str="", q: str="", business_type: str="", page: int=1):
@@ -1574,7 +1581,7 @@ def signup_customer(name: str=Form(...), email: str=Form(...), phone: str=Form("
 
 @app.get("/cadastro/profissional", response_class=HTMLResponse)
 def signup_pro_page(request: Request):
-    return templates.TemplateResponse("signup_professional.html", context(request, active_cities=['Ubatuba']))
+    return templates.TemplateResponse("signup_professional.html", context(request, active_cities=['Ubatuba'], segments532=nowup_marketplace532.BY_SLUG))
 
 @app.post("/cadastro/profissional")
 def signup_professional(name: str=Form(...), email: str=Form(...), phone: str=Form(...), password: str=Form(...), password_confirm: str=Form(...), accept_terms: Optional[str]=Form(None), doc_type: str=Form("CNPJ"), document: str=Form(""), business_type: str=Form("professional"), offer_mode: str=Form("services"), plan: str=Form(...), city: str=Form(...), neighborhood: str=Form(""), cep: str=Form(""), description: str=Form(""), services: str=Form(""), category_ids: list[int]=Form(default=[]), address: str=Form(""), state: str=Form(""), legal_name: str=Form(""), owner_name: str=Form(""), owner_cpf: str=Form(""), owner_role: str=Form(""), facade: Optional[UploadFile]=File(None), company: Optional[UploadFile]=File(None), identity: Optional[UploadFile]=File(None), address_proof: Optional[UploadFile]=File(None), category_choice346: str=Form(""), business_segment346: str=Form(""), marketing_email372: str=Form(""), online_start528: str=Form(""), online_end528: str=Form(""), online_days528: list[str]=Form(default=[])):

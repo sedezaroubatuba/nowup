@@ -25,5 +25,8 @@
  plan.addEventListener('change',refresh);form.elements.city.addEventListener('input',refresh);form.elements.state?.addEventListener('change',refresh);
  type.addEventListener('change',refresh);form.querySelectorAll('[name="category_choice346"]').forEach(input=>input.addEventListener('change',refresh));
  form.elements.business_type.addEventListener('change',()=>{if(form.elements.business_type.value==='other')other.checked=true;refresh();});
+ const segmentSearch=document.getElementById('signup-category-search532');
+ const normalize532=value=>String(value||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
+ segmentSearch?.addEventListener('input',()=>{const terms=normalize532(segmentSearch.value).split(/\s+/).filter(Boolean);form.querySelectorAll('[data-segment532]').forEach(label=>{const match=terms.every(t=>normalize532(label.dataset.segment532).includes(t));label.hidden=!match&&!label.querySelector('input').checked;label.style.setProperty('display',label.hidden?'none':'','important');});});
  window.addEventListener('pageshow',refresh);refresh();
 })();

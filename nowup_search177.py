@@ -109,9 +109,17 @@ def register(app, db, public_business_scope, shop_status):
                     products.append(item)
             products=rank_products(products,query,city)[:30]
             stores=[]
+            # A shop's registered segment is searchable even when its brand name omits the cuisine.
+            from nowup_marketplace532 import BY_SLUG
+            category_terms={}
+            for cat in conn.execute('''SELECT pc.professional_id,c.name,c.slug FROM professional_categories pc
+                    JOIN categories c ON c.id=pc.category_id JOIN professionals p ON p.id=pc.professional_id
+                    WHERE c.active=1 AND '''+scope,params):
+                aliases=BY_SLUG.get(cat['slug'],('','','',''))[3]
+                category_terms.setdefault(cat['professional_id'],[]).append(cat['name']+' '+aliases)
             for row in conn.execute('SELECT p.* FROM professionals p WHERE '+scope,params):
                 r=dict(row)
-                if normalize(r['city']) != city_key or not matches(r['display_name'],r['description'],r['services']):
+                if normalize(r['city']) != city_key or not matches(r['display_name'],r['description'],r['services'],' '.join(category_terms.get(r['id'],[]))):
                     continue
                 status=shop_status(r)
                 if open_now=='1' and not status['open']:

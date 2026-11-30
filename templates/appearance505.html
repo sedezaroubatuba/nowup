@@ -5,5 +5,14 @@
 <label>Filtro de categorias de lojas<select name="marketplace_categories"><option value="0" {% if not marketplace_categories512 %}selected{% endif %}>Bloqueado — disponível em breve</option><option value="1" {% if marketplace_categories512 %}selected{% endif %}>Liberado para clientes</option></select></label><small>Libere quando houver variedade de lojas. As categorias ativas do cadastro aparecem automaticamente.</small>
 <label>Loja de teste Ezequiel Jairo<select name="marketplace_test"><option value="0" {% if not marketplace_test513 %}selected{% endif %}>Oculta da vitrine pública</option><option value="1" {% if marketplace_test513 %}selected{% endif %}>Exibir na vitrine pública</option></select></label><small>O cadastro e os testes privados permanecem disponíveis.</small>{% endif %}
 <label>Tema exclusivo da Sede Zero<select name="store_theme" required>{% for key,label in store_presets505.items() %}<option value="{{key}}" {% if key==store505 %}selected{% endif %}>{{label}}</option>{% endfor %}</select></label><small>Escolha uma das quatro opções. Roxo Essencial é o tema principal; Natal e Réveillon mantêm o mesmo layout com detalhes discretos na marca.</small>
-<button class="btn" type="submit">Salvar tema</button></form></main>
+<button class="btn" type="submit">Salvar tema</button></form>
+{% if not merchant505 %}<section style="margin-top:32px;border-top:1px solid #ddd;padding-top:20px">
+<h2>Categorias da vitrine por cidade</h2><p>Os segmentos ficam disponíveis no cadastro. O público só vê categorias liberadas com pelo menos uma loja aprovada nesta cidade, e o filtro geral precisa estar ligado.</p>
+<form method="get" action="/admin/super/aparencia"><label>Cidade<select name="segment_city532">{% for city in segment_cities532 %}<option {% if city==segment_city532 %}selected{% endif %}>{{city}}</option>{% endfor %}</select></label><button class="btn" type="submit">Carregar cidade</button></form>
+<form method="post" action="/admin/super/categorias-vitrine532" style="display:grid;gap:12px;margin-top:16px">
+<input type="hidden" name="city" value="{{segment_city532}}">
+<label>Liberação das novas categorias<select name="mode"><option value="manual" {% if segment_config532.mode=='manual' %}selected{% endif %}>Manual — escolha os segmentos abaixo</option><option value="auto" {% if segment_config532.mode=='auto' %}selected{% endif %}>Automática — libera quando houver loja aprovada</option></select></label>
+{% for group,entries in segments532|groupby(0) %}<fieldset><legend>{{group}}</legend><div class="checkgrid">{% for _,slug,name,icon,aliases in entries if slug in registered532 %}<label class="check"><input type="checkbox" name="segments" value="{{slug}}" {% if slug in segment_config532.slugs %}checked{% endif %}> {{category_icon230(name,icon)}} {{name}}</label>{% endfor %}</div></fieldset>{% endfor %}
+<button class="btn primary" type="submit">Salvar categorias de {{segment_city532}}</button>
+</form></section>{% endif %}</main>
 {% endblock %}

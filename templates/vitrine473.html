@@ -40,7 +40,7 @@
 {% endfor %}</nav>
 <section class="nu510-stores{% if not multi %} nu513-single-store{% endif %}" id="nu510-stores">
 {% if marketplace_categories_enabled %}
-<nav class="nu512-store-categories" aria-label="Categorias de lojas"><a href="/lojas?city={{city|urlencode}}">Todas</a>{% for cat in categories %}<a href="/lojas?city={{city|urlencode}}&amp;category={{cat.slug|urlencode}}">{{category_icon230(cat.name,cat.icon)}} {{cat.name}}</a>{% endfor %}</nav>
+<nav class="nu512-store-categories" aria-label="Categorias de lojas"><a href="/lojas?city={{city|urlencode}}">Todas</a>{% for cat in marketplace_categories532|default(categories) %}<a href="/?city={{city|urlencode}}&amp;store_category={{cat.slug|urlencode}}">{{category_icon230(cat.name,cat.icon)}} {{cat.name}}</a>{% endfor %}</nav>
 {% endif %}
 <header class="vitrine-shelf-heading"><h2>Lojas perto de você</h2><button type="button" class="nu512-filter-open" data-nu512-filter>Filtrar lojas ⌄</button></header>
 <dialog id="nu512-store-filter" class="nu512-filter-dialog" aria-labelledby="nu512-filter-title"><form action="/" method="get">
@@ -51,7 +51,7 @@
 <label class="nu512-filter-option"><span class="nu512-store-symbol">▦</span><span>Todas as lojas</span><input type="radio" name="store" value="" {% if not selected_store %}checked{% endif %}></label>
 {% for shop in marketplace_stores %}<label class="nu512-filter-option" data-shop-name="{{shop.display_name|lower}}">{% if shop.avatar_filename %}<img src="/uploads/{{shop.avatar_filename|urlencode}}" alt="">{% else %}<span class="nu512-store-symbol">▦</span>{% endif %}<span>{{shop.display_name}}<small>{{shop.shop_status.label}}</small></span><input type="radio" name="store" value="{{shop.slug}}" {% if selected_store and selected_store.slug==shop.slug %}checked{% endif %}></label>{% endfor %}
 </div><h3>Categoria das lojas</h3>
-{% if marketplace_categories_enabled %}<select name="store_category" aria-label="Categoria das lojas"><option value="">Todas as categorias</option>{% for cat in categories %}<option value="{{cat.slug}}" {% if store_category==cat.slug %}selected{% endif %}>{{cat.name}}</option>{% endfor %}</select>{% else %}<div class="nu512-category-locked" aria-disabled="true"><span aria-hidden="true">🔒</span><div><strong>Todas as categorias</strong><small>Disponível em breve</small></div></div>{% endif %}
+{% if marketplace_categories_enabled %}<select name="store_category" aria-label="Categoria das lojas"><option value="">Todas as categorias</option>{% for cat in marketplace_categories532|default(categories) %}<option value="{{cat.slug}}" {% if store_category==cat.slug %}selected{% endif %}>{{cat.name}}</option>{% endfor %}</select>{% else %}<div class="nu512-category-locked" aria-disabled="true"><span aria-hidden="true">🔒</span><div><strong>Todas as categorias</strong><small>Disponível em breve</small></div></div>{% endif %}
 <button class="nu512-apply" type="submit">Aplicar filtros</button><a class="nu512-clear" href="/?city={{city|urlencode}}">Limpar filtros</a>
 </form></dialog>
 {% if multi %}<div class="nu510-store-track" aria-label="Lojas disponíveis" tabindex="0">{% endif %}

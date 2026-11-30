@@ -1,6 +1,8 @@
 """Manual appearance presets. Customer-only styling, independent Sede Zero override."""
 from fastapi import Request, Form, HTTPException
 from fastapi.responses import RedirectResponse
+from urllib.parse import quote
+import nowup_marketplace532 as segments532
 
 PRESETS = {'original':'Original','sede':'Sede Zero — Branco, preto e amarelo','natal':'Natal claro','2027':'Réveillon claro — Feliz 2027'}
 STORE_PRESETS = {
@@ -52,7 +54,12 @@ def install(g):
                 actor=admin.auth(request,c)
                 if not actor['super']:raise HTTPException(403,'Somente Super ADM.')
             settings=g['get_settings'](c)
-        return g['templates'].TemplateResponse('appearance505.html',g['context'](request,presets505=PRESETS,store_presets505=STORE_PRESETS,current505=normalize(settings.get('appearance505','original')),store505=store_selected(settings.get('sede_appearance505','original')),merchant505=merchant,home_season524_current=home_season524(settings),marketplace_categories512=settings.get('marketplace_categories512','0')=='1',marketplace_test513=settings.get('marketplace_show_test_513','0')=='1'))
+            cities=g['active_cities'](settings)
+            city532=request.query_params.get('segment_city532','Ubatuba')
+            if city532 not in cities:city532=cities[0] if cities else 'Ubatuba'
+            cfg532=segments532.configuration(settings,city532)
+            registered532={r['slug'] for r in c.execute('SELECT slug FROM categories WHERE active=1')}
+        return g['templates'].TemplateResponse('appearance505.html',g['context'](request,presets505=PRESETS,store_presets505=STORE_PRESETS,current505=normalize(settings.get('appearance505','original')),store505=store_selected(settings.get('sede_appearance505','original')),merchant505=merchant,home_season524_current=home_season524(settings),marketplace_categories512=settings.get('marketplace_categories512','0')=='1',marketplace_test513=settings.get('marketplace_show_test_513','0')=='1',segments532=segments532.SEGMENTS,segment_cities532=cities,segment_city532=city532,segment_config532=cfg532,registered532=registered532))
     @app.get('/admin/super/aparencia')
     def admin_view(request: Request):return view(request)
     @app.post('/admin/super/aparencia')
@@ -72,6 +79,18 @@ def install(g):
             admin.audit(c,actor,'Tema visual alterado',theme+' / '+store_theme)
             c.commit()
         return RedirectResponse('/admin/super/aparencia?salvo=1',303)
+    @app.post('/admin/super/categorias-vitrine532')
+    def admin_segments532(request: Request, city: str=Form(...), mode: str=Form('manual'), segments: list[str]=Form(default=[])):
+        if mode not in ('manual','auto'):raise HTTPException(400,'Modo inválido.')
+        with admin.connection() as c:
+            actor=admin.auth(request,c)
+            if not actor['super']:raise HTTPException(403,'Somente Super ADM.')
+            settings=g['get_settings'](c)
+            if city not in g['active_cities'](settings):raise HTTPException(400,'Cidade inválida.')
+            write(c,segments532.KEY,segments532.updated(settings,city,mode,segments))
+            admin.audit(c,actor,'Categorias públicas da vitrine',city+' / '+mode)
+            c.commit()
+        return RedirectResponse('/admin/super/aparencia?segment_city532='+quote(city,safe='')+'&salvo=1',303)
     @app.get('/painel/aparencia')
     def merchant_view(request: Request):return view(request,True)
     @app.post('/painel/aparencia')
