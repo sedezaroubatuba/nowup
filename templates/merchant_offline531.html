@@ -1,0 +1,24 @@
+<section class="panel nu531-drafts" id="rascunhos-offline" data-offline-owner531="{{pro.id}}:{{pro.user_id}}">
+ <a class="nu528-back" href="#cardapio" data-nav198>‹ Voltar ao Cadastro</a>
+ <div class="nu528-heading"><div><h2>Rascunhos offline</h2><p>Prepare produtos comuns neste aparelho, mesmo sem internet. Nada é publicado automaticamente.</p></div><span data-net531></span></div>
+ <p class="nu531-info">Abra o painel com internet antes de começar e mantenha a aba aberta. Os rascunhos ficam neste navegador; para publicar, volte à internet e confirme no cadastro normal. Não inclua dados de clientes. Combos, adicionais e produtos por peso continuam no cadastro online.</p>
+ <p data-draft-feedback531 role="status" aria-live="polite"></p>
+ <form data-draft-form531 aria-label="Novo rascunho offline">
+  <div class="nu531-fields">
+   <label>Nome do produto<input name="name" maxlength="140" required autocomplete="off"></label>
+   <label>Categoria<select name="category" required><option value="Geral">Geral</option>{% for category in product_categories if category.active and category.name|lower != 'combos' and category.name|lower != 'geral' %}<option value="{{category.name}}">{{category.name}}</option>{% endfor %}</select></label>
+   <label data-sub531>Subcategoria<select name="subcategory_id261"><option value="0">Sem subcategoria</option>{% for sc in subcategories261 if sc.active %}<option value="{{sc.id}}" data-parent531="{{sc.category_name}}">{{sc.name}}</option>{% endfor %}</select></label>
+   <label>Preço de venda (R$)<input name="price" inputmode="decimal" maxlength="24" placeholder="Ex.: 9,90"></label>
+   <label>Código de barras (opcional)<input name="barcode456" maxlength="64"></label>
+   <label>Foto (opcional, até 5 MB)<input name="photo" type="file" accept="image/*"><small data-photo531></small></label>
+   <label class="nu531-full">Descrição<textarea name="description" maxlength="600" rows="3"></textarea></label>
+   <label class="check"><input type="checkbox" name="available" checked value="1"> Disponível na loja após publicação</label>
+   <label class="check"><input type="checkbox" name="sold_cold" value="1"> Vendido gelado</label>
+  </div>
+  <button type="submit" class="btn primary" disabled data-save531>Salvar rascunho neste aparelho</button>
+  <button type="button" class="btn soft" data-new531>Novo rascunho</button>
+ </form>
+ <h3>Rascunhos neste aparelho <span data-count531></span></h3>
+ <div data-draft-list531></div>
+ <p class="muted">Limite local: 50 rascunhos. Limpar dados do navegador pode apagar os rascunhos ainda não publicados.</p>
+</section>

@@ -37,7 +37,7 @@ document.addEventListener('DOMContentLoaded',()=>{
     function populate(wanted){
       const chosen=(parent?.value||'').trim().toLocaleLowerCase('pt-BR');
       picker.replaceChildren();
-      options.filter(o=>!o.value||o.category.trim().toLocaleLowerCase('pt-BR')===chosen).forEach(o=>{
+      options.filter(o=>!o.value||o.value==='0'||o.category.trim().toLocaleLowerCase('pt-BR')===chosen).forEach(o=>{
         picker.add(new Option(o.label,o.value));
       });
       picker.value=[...picker.options].some(o=>o.value===wanted)?wanted:'0';

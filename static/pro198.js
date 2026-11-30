@@ -60,7 +60,7 @@
     }
    }
    // Highlight parent destinations while browsing their forms.
-   const activeSection=parent.id==='cardapio'||['peso-loja','adicionais','combos-loja','lanches-refeicoes322'].includes(parent.id)?'cardapio':
+   const activeSection=parent.id==='cardapio'||['peso-loja','adicionais','combos-loja','lanches-refeicoes322','rascunhos-offline'].includes(parent.id)?'cardapio':
     configKeys.includes(key)?'ajustes-loja':visualKeys.includes(key)?'personalizacao-loja':parent.id;
    root.querySelectorAll('.pro-sidebar a[href^="#"]').forEach(a=>{
     if(a.hash==='#'+activeSection || a.hash==='#'+key)a.setAttribute('aria-current','page');

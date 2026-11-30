@@ -6,7 +6,7 @@
   const onHistory=location.pathname==='/painel/todos-produtos';
   const hash=location.hash;
   let current=onHistory?'historico':/^#(?:pedidos-ativos|pedido-\d+|pedidos)$/.test(hash)?'pedidos':
-   /^#(?:cardapio|produtos-loja|novo-produto|categorias-loja|cadastrar-combo|combos-loja|agrupadores260|lanches-refeicoes322|novo-lanche322|produtos-peso370|peso-loja|adicionais)$/.test(hash)?'cadastro':'inicio';
+   /^#(?:cardapio|produtos-loja|novo-produto|categorias-loja|cadastrar-combo|combos-loja|agrupadores260|lanches-refeicoes322|novo-lanche322|produtos-peso370|peso-loja|adicionais|rascunhos-offline)$/.test(hash)?'cadastro':'inicio';
   nav.querySelectorAll('a[data-merchant-tab457]').forEach(a=>{
    if(a.dataset.merchantTab457===current)a.setAttribute('aria-current','page');
    else a.removeAttribute('aria-current');
