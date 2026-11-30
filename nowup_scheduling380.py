@@ -12,6 +12,7 @@ REASON='Cancelado automaticamente: a loja não respondeu em 5 minutos.'
 
 def windows(p,now):
     schedule=G['parse_business_hours'](p['business_hours'])
+    if not G['valid_business_hours'](schedule):return []
     result=[]
     for offset in (-1,0):
         day=now.date()+timedelta(days=offset)

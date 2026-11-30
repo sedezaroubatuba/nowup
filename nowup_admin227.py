@@ -316,6 +316,7 @@ def update_store(c,a,oid,v,why):
   cat=c.execute('SELECT id FROM categories WHERE name=? AND active=1',(clean(v['category'],120),)).fetchone()
   if not cat:fail(400,'Categoria de loja não encontrada.')
   c.execute('DELETE FROM professional_categories WHERE professional_id=?',(oid,));c.execute('INSERT INTO professional_categories VALUES(?,?)',(oid,cat[0]))
+ if columns.get('admission_status')=='approved' and not G['valid_business_hours'](G['parse_business_hours'](columns.get('business_hours',p['business_hours']))):fail(409,'Configure os horários de pedidos antes de publicar a loja.')
  if columns:c.execute('UPDATE professionals SET '+','.join(k+'=?' for k in columns)+' WHERE id=?',(*columns.values(),oid))
  put(c,'storemeta',oid,m)
 

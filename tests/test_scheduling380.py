@@ -48,15 +48,16 @@ def test_expiry_only_unanswered_marketplace_and_not_scheduled_before_open(channe
         assert c.execute('SELECT COUNT(*) FROM push_jobs WHERE order_id=?',(oid,)).fetchone()[0]==0
 
 
-def test_sede_zero_hours_exception_does_not_open_other_stores(checkout):
+def test_sede_zero_automatic_hours(checkout):
     m,*_=checkout
-    p={'business_status':'open','business_hours':json.dumps({day:{'enabled':False} for day in m.DAYS}),'slug':'samuel-dos-santos-silva','display_name':'ADEGA SEDE ZERO'}
-    assert m.shop_status(p)['open']
-    p['slug']='adega-sede-zero'
-    assert m.shop_status(p)['open']
-    p['slug']='another-store'
-    assert not m.shop_status(p)['open']
-    p['slug']='samuel-dos-santos-silva';p['business_status']='paused'
+    p={'business_status':'open','business_hours':json.dumps({day:{'enabled':True,'start':'10:00','end':'22:30'} for day in m.DAYS}),'slug':'samuel-dos-santos-silva','display_name':'ADEGA SEDE ZERO'}
+    for slug in ('samuel-dos-santos-silva','adega-sede-zero','another-store'):
+        p['slug']=slug
+        for hour,minute,expected in [(9,59,False),(10,0,True),(22,29,True),(22,30,False)]:
+            assert m.shop_status(p,datetime(2026,11,29,hour,minute,tzinfo=scheduling.TZ))['open']==expected
+    p['business_status']='paused'
+    assert not m.shop_status(p,datetime(2026,11,29,12,tzinfo=scheduling.TZ))['open']
+    p['business_status']='open';p['business_hours']='{}'
     assert not m.shop_status(p)['open']
 
 @pytest.mark.parametrize('whatsapp',[False,True])

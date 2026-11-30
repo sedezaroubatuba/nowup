@@ -155,40 +155,47 @@ def parse_business_hours(raw: str):
     except (ValueError,TypeError):
         return {}
 
-def business_hours_lines(pro):
-    schedule=parse_business_hours(pro["business_hours"]); lines=[]
-    for day in DAYS:
-        row=schedule.get(day,{})
-        if row.get("enabled"):
-            lines.append(f"{DAY_LABELS[day]}: {row.get('start','09:00')}–{row.get('end','18:00')}")
-    return lines
+def valid_hour(value):
+    return isinstance(value,str) and bool(re.fullmatch(r"(?:[01][0-9]|2[0-3]):[0-5][0-9]",value))
 
-def shop_status(pro):
+def valid_business_hours(schedule):
+    return isinstance(schedule,dict) and all(
+        isinstance(schedule.get(day,{}),dict) and
+        (not schedule.get(day,{}).get("enabled") or
+         (valid_hour(schedule[day].get("start")) and valid_hour(schedule[day].get("end")) and
+          schedule[day]["start"] != schedule[day]["end"]))
+        for day in DAYS) and any(schedule.get(day,{}).get("enabled") for day in DAYS)
+
+def business_hours_lines(pro):
+    schedule=parse_business_hours(pro["business_hours"])
+    if not valid_business_hours(schedule): return []
+    return [f"{DAY_LABELS[day]}: {schedule[day]['start']}–{schedule[day]['end']}"
+            for day in DAYS if schedule.get(day,{}).get("enabled")]
+
+def shop_status(pro, now=None):
     manual=pro["business_status"] or "open"
     labels={"paused":"Loja pausada", "temporarily_closed":"Fechada temporariamente", "vacation":"Fechada para férias", "ad_paused":"Anúncio pausado"}
     if manual in labels:
         return {"open":False,"code":manual,"label":labels[manual],"detail":"Fechada manualmente pelo estabelecimento"}
-    if dict(pro).get('slug') in ('samuel-dos-santos-silva','adega-sede-zero') and str(pro['display_name']).strip().upper()=='ADEGA SEDE ZERO':
-        return {"open":True,"code":"open","label":"Loja aberta para testes","detail":"Horário automático temporariamente desativado"}
-    now=datetime.now(SAO_PAULO_TZ); schedule=parse_business_hours(pro["business_hours"])
-    if not schedule:
-        return {"open":True,"code":"open","label":"Loja aberta","detail":"Horário ainda não configurado"}
-    minute=now.hour*60+now.minute; today=now.weekday(); opened=False
-    def interval(day_index):
-        row=schedule.get(DAYS[day_index],{})
-        if not row.get("enabled"): return None
-        try:
-            sh,sm=map(int,row.get("start","09:00").split(":")); eh,em=map(int,row.get("end","18:00").split(":"))
-            return sh*60+sm,eh*60+em
-        except (ValueError,AttributeError): return None
-    current=interval(today)
+    now=now or datetime.now(SAO_PAULO_TZ)
+    schedule=parse_business_hours(pro["business_hours"])
+    if not valid_business_hours(schedule):
+        return {"open":False,"code":"hours_required","label":"Loja fechada","detail":"Horário de pedidos ainda não configurado"}
+    windows=[]
+    for offset in range(-1,8):
+        day=now.date()+timedelta(days=offset)
+        row=schedule.get(DAYS[day.weekday()],{})
+        if not row.get("enabled"): continue
+        sh,sm=map(int,row["start"].split(":"));eh,em=map(int,row["end"].split(":"))
+        start=datetime.combine(day,datetime.min.time(),SAO_PAULO_TZ)+timedelta(hours=sh,minutes=sm)
+        end=datetime.combine(day,datetime.min.time(),SAO_PAULO_TZ)+timedelta(hours=eh,minutes=em)
+        if end<start:end+=timedelta(days=1)
+        windows.append((start,end))
+    current=[end for start,end in windows if start<=now<end]
     if current:
-        start,end=current; opened=(start<=minute<end) if end>start else minute>=start
-    previous=interval((today-1)%7)
-    if previous:
-        start,end=previous
-        if end<=start and minute<end: opened=True
-    return {"open":opened,"code":"open" if opened else "closed","label":"Loja aberta" if opened else "Loja fechada","detail":now.strftime("Horário de agora: %H:%M")}
+        return {"open":True,"code":"open","label":"Loja aberta","detail":"Pedidos até "+max(current).strftime("%H:%M")}
+    next_start=min(start for start,end in windows if start>now)
+    return {"open":False,"code":"closed","label":"Loja fechada","detail":f"Abre {DAY_LABELS[DAYS[next_start.weekday()]].lower()} às {next_start:%H:%M}"}
 
 def normalize_email(raw: str):
     try:
@@ -786,6 +793,10 @@ def init_db():
     }
     for key, value in defaults.items():
         conn.execute("INSERT OR IGNORE INTO site_settings(key,value) VALUES(?,?)", (key,value))
+    if not conn.execute("SELECT 1 FROM site_settings WHERE key='sede_zero_online_hours528'").fetchone():
+        schedule={day:{"enabled":True,"start":"10:00","end":"22:30"} for day in DAYS}
+        conn.execute("UPDATE professionals SET business_hours=?,business_status='open',allow_schedule380=0,opening_hours=? WHERE slug IN ('samuel-dos-santos-silva','adega-sede-zero') AND UPPER(TRIM(display_name))='ADEGA SEDE ZERO'",(json.dumps(schedule),"Pedidos online: 10:00–22:30"))
+        conn.execute("INSERT INTO site_settings(key,value) VALUES('sede_zero_online_hours528','1')")
     # V66: o ADM é a fonte das categorias. Não redefinir nomes, ícones,
     # ordem, status ou vínculos já cadastrados ao reiniciar o aplicativo.
     if not conn.execute("SELECT 1 FROM categories LIMIT 1").fetchone():
@@ -1566,7 +1577,10 @@ def signup_pro_page(request: Request):
     return templates.TemplateResponse("signup_professional.html", context(request, active_cities=['Ubatuba']))
 
 @app.post("/cadastro/profissional")
-def signup_professional(name: str=Form(...), email: str=Form(...), phone: str=Form(...), password: str=Form(...), password_confirm: str=Form(...), accept_terms: Optional[str]=Form(None), doc_type: str=Form("CNPJ"), document: str=Form(""), business_type: str=Form("professional"), offer_mode: str=Form("services"), plan: str=Form(...), city: str=Form(...), neighborhood: str=Form(""), cep: str=Form(""), description: str=Form(""), services: str=Form(""), category_ids: list[int]=Form(default=[]), address: str=Form(""), state: str=Form(""), legal_name: str=Form(""), owner_name: str=Form(""), owner_cpf: str=Form(""), owner_role: str=Form(""), facade: Optional[UploadFile]=File(None), company: Optional[UploadFile]=File(None), identity: Optional[UploadFile]=File(None), address_proof: Optional[UploadFile]=File(None), category_choice346: str=Form(""), business_segment346: str=Form(""), marketing_email372: str=Form("")):
+def signup_professional(name: str=Form(...), email: str=Form(...), phone: str=Form(...), password: str=Form(...), password_confirm: str=Form(...), accept_terms: Optional[str]=Form(None), doc_type: str=Form("CNPJ"), document: str=Form(""), business_type: str=Form("professional"), offer_mode: str=Form("services"), plan: str=Form(...), city: str=Form(...), neighborhood: str=Form(""), cep: str=Form(""), description: str=Form(""), services: str=Form(""), category_ids: list[int]=Form(default=[]), address: str=Form(""), state: str=Form(""), legal_name: str=Form(""), owner_name: str=Form(""), owner_cpf: str=Form(""), owner_role: str=Form(""), facade: Optional[UploadFile]=File(None), company: Optional[UploadFile]=File(None), identity: Optional[UploadFile]=File(None), address_proof: Optional[UploadFile]=File(None), category_choice346: str=Form(""), business_segment346: str=Form(""), marketing_email372: str=Form(""), online_start528: str=Form(""), online_end528: str=Form(""), online_days528: list[str]=Form(default=[])):
+    initial_hours={day:{"enabled":day in online_days528,"start":online_start528,"end":online_end528} for day in DAYS}
+    if not valid_business_hours(initial_hours):
+        return RedirectResponse('/cadastro/profissional?erro=horarios',303)
     if not all(v.strip() for v in (name,address,neighborhood,city)) or state not in nowup_admin205.UFS:
         return RedirectResponse("/cadastro/profissional?erro=endereco",303)
     if plan not in ('cardapio','ambos','completo'):
@@ -1632,6 +1646,7 @@ def signup_professional(name: str=Form(...), email: str=Form(...), phone: str=Fo
         offer_mode=offer_mode if offer_mode in ("services","menu","catalog") else "services"
         cur=conn.execute("INSERT INTO professionals(user_id,slug,display_name,doc_type,document,whatsapp,city,neighborhood,cep,description,services,business_type,offer_mode,plan_active,plan_requested,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
                          (uid,slug,name.strip(),doc_type,document.strip(),phone.strip(),city.strip(),neighborhood.strip(),cep.strip(),description.strip(),services.strip(),business_type,offer_mode,'none',plan,now_iso())); pid=cur.lastrowid
+        conn.execute('UPDATE professionals SET business_hours=?,opening_hours=? WHERE id=?',(json.dumps(initial_hours),'Horários automáticos configurados',pid))
         if docs257: verification.save(conn,pid,fields257,docs257)
         conn.execute('UPDATE professionals SET simple_menu346=?,business_segment346=? WHERE id=?',(int(simple346),custom346,pid))
         if business_type=='fashion':
@@ -2472,9 +2487,9 @@ async def pro_business_hours(request: Request):
     u=require_user(request,"professional"); form=await request.form(); schedule={}
     for day in DAYS:
         start=str(form.get(f"{day}_start","09:00")); end=str(form.get(f"{day}_end","18:00"))
-        if not re.fullmatch(r"\d{2}:\d{2}",start): start="09:00"
-        if not re.fullmatch(r"\d{2}:\d{2}",end): end="18:00"
         schedule[day]={"enabled":form.get(f"{day}_enabled")=="1","start":start,"end":end}
+    if not valid_business_hours(schedule):
+        raise HTTPException(400,"Informe pelo menos um dia de atendimento com horários válidos e diferentes.")
     manual=str(form.get("business_status","open"))
     if manual not in {"open","paused","temporarily_closed","vacation","ad_paused"}: manual="open"
     conn=db(); conn.execute("UPDATE professionals SET business_hours=?,business_status=?,opening_hours=? WHERE user_id=?",(json.dumps(schedule,ensure_ascii=False),manual,"Horários automáticos configurados",u["id"])); conn.commit(); conn.close()
@@ -2925,6 +2940,8 @@ def admin_review_professional(request: Request, pid:int, decision:str, reason:st
         from nowup_verification257 import require_review
         try: require_review(conn,pid)
         except Exception: conn.rollback();conn.close();raise
+    if decision=='approved' and not valid_business_hours(parse_business_hours(pro['business_hours'])):
+        conn.rollback(); conn.close(); raise HTTPException(409,"Configure os horários de pedidos antes de publicar a loja.")
     if decision=='approved' and not pro["email_verified"]:
         conn.rollback(); conn.close(); return RedirectResponse("/admin?erro=email-pendente#profissionais",303)
     if decision=='approved' and pro['plan_requested'] not in ('cardapio','ambos','completo'):
