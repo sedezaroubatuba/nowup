@@ -80,7 +80,7 @@ m.nowup_push75.enqueue_on_connection=lambda *a,**k:None
 m.nowup_alerts112.enqueue=lambda *a,**k:None
 # Native templates, with demo-only navigation added.
 base=(ROOT/'templates/base.html').read_text().replace('https://nowupbrasil.com/','https://nowup-demonstracao-real.onrender.com/')
-banner='<div style="position:sticky;top:0;z-index:5000;background:#4c1d95;color:#fff;text-align:center;padding:6px;font:700 12px system-ui">DEMONSTRAÇÃO · Pedidos e Pix fictícios · <a style="color:#fff;text-decoration:underline" href="/demo/cliente">Cliente de teste</a> · <a style="color:#fff;text-decoration:underline" href="/demo/lojistas">Painel do lojista</a></div>'
+banner='<div style="position:sticky;top:0;z-index:5000;background:#4c1d95;color:#fff;text-align:center;padding:6px;font:700 12px system-ui">DEMONSTRAÇÃO · Pedidos e Pix fictícios · <a style="color:#fff;text-decoration:underline" href="/demo/cliente">Cliente de teste</a> · <a style="color:#fff;text-decoration:underline" href="/demo/lojistas">Painel do lojista</a> · <a style="color:#fff;text-decoration:underline" href="/demo/fretes">Comparar fretes</a></div>'
 base=base.replace('{% block content %}{% endblock %}',banner+'{% block content %}{% endblock %}')
 home=(ROOT/'templates/home.html').read_text()
 group_nav='{% include "demo_groups.html" %}'
@@ -192,6 +192,14 @@ def demo_group(request:Request,index:int):
             stores=[dict(r) for r in c.execute("SELECT p.slug,p.display_name,p.avatar_filename,p.id,p.business_status FROM professionals p JOIN professional_categories pc ON pc.professional_id=p.id JOIN categories cat ON cat.id=pc.category_id WHERE cat.slug=? AND p.blocked=0 ORDER BY p.featured DESC,p.id",(s['id'],))]
             rows.append((s,stores))
     return m.templates.TemplateResponse('demo_group.html',m.context(request,group=g,rows=rows))
+@app.get('/demo/fretes')
+def demo_delivery(request:Request,bairro:str='Estufa II',ordenar:str='taxa'):
+    areas=['Estufa II','Centro','Itaguá','Perequê-Açu']
+    if bairro not in areas:bairro=areas[0]
+    with m.db() as c:
+        rows=[dict(r) for r in c.execute("SELECT p.slug,p.display_name,p.avatar_filename,p.neighborhood,z.fee_cents,z.eta_minutes FROM professional_delivery_zones z JOIN professionals p ON p.id=z.professional_id WHERE p.blocked=0 AND z.active=1 AND z.name_key=?",(m.zone_key89(bairro),))]
+    rows.sort(key=lambda r:(r['eta_minutes'],r['fee_cents']) if ordenar=='tempo' else (r['fee_cents'],r['eta_minutes']))
+    return m.templates.TemplateResponse('demo_delivery.html',m.context(request,rows=rows,areas=areas,bairro=bairro,ordenar=ordenar))
 @app.get('/demo/status')
 def demo_status():
     with m.db() as c:
