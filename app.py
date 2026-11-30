@@ -2156,12 +2156,19 @@ def pro_product_add(request: Request, name: str=Form(...), description: str=Form
     try: cost413=nowup_costs413.prepare(conn,p["id"],("" if cost_present456 and cost_price413=="__keep413" else cost_price413))
     except Exception:conn.rollback();conn.close();raise
     chosen_sc261=nowup_subcategories448.valid_selection(conn,p["id"],category,subcategory_id261)
-    created=now_iso(); cur=conn.execute("INSERT INTO products(professional_id,name,description,category,price_cents,image_filename,available,created_at,updated_at,promo_price_cents,featured,max_quantity) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)",(p["id"],name.strip()[:140],description.strip()[:600],category.strip()[:80] or "Geral",price_to_cents(price),fn,1 if available else 0,created,created,promo_cents285,1 if featured else 0,max(1,min(99,max_quantity))))
+    # Write the complete base product once instead of four additional database round trips.
+    created=now_iso(); cur=conn.execute("""INSERT INTO products(
+        professional_id,name,description,category,price_cents,image_filename,available,
+        created_at,updated_at,promo_price_cents,featured,max_quantity,barcode456,
+        sold_by_weight370,sold_cold,subcategory_id261,is_combo256,recommend256,related256)
+        VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+        (p["id"],name.strip()[:140],description.strip()[:600],category.strip()[:80] or "Geral",
+        price_to_cents(price),fn,1 if available else 0,created,created,promo_cents285,
+        1 if featured else 0,max(1,min(99,max_quantity)),
+        "" if barcode456=="__keep456" else barcode456.strip()[:64],
+        int(sold_by_weight370=='1'),1 if sold_cold else 0,chosen_sc261,
+        bool(is_combo256),bool(recommend256),pair_ids256))
     nowup_costs413.save(conn,p['id'],cur.lastrowid,cost413)
-    conn.execute("UPDATE products SET barcode456=? WHERE id=? AND professional_id=?",("" if barcode456=="__keep456" else barcode456.strip()[:64],cur.lastrowid,p["id"]))
-    conn.execute('UPDATE products SET sold_by_weight370=? WHERE id=?',(int(sold_by_weight370=='1'),cur.lastrowid))
-    conn.execute("UPDATE products SET sold_cold=?,subcategory_id261=? WHERE id=?",(1 if sold_cold else 0,chosen_sc261,cur.lastrowid))
-    conn.execute("UPDATE products SET is_combo256=?,recommend256=?,related256=? WHERE id=?",(bool(is_combo256),bool(recommend256),pair_ids256,cur.lastrowid))
     if extras_mode=="legacy":configure_personalization153(conn,cur.lastrowid,bool(personalizable),max_choices)
     else:configure_shared155(conn,p["id"],cur.lastrowid,extras_mode,extra_ids,max_choices)
     if nowup_fashion385.is_fashion(p):

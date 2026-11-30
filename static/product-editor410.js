@@ -5,7 +5,7 @@
  const kinds=[['normal','Produto normal','novo-produto'],['weight','Por peso','produtos-peso370'],['combo','Combo','cadastrar-combo'],['meal','Lanche / refeição','novo-lanche322']];
  const kindOf=f=>f.querySelector('[name=sold_by_weight370]')?.value==='1'?'weight':f.dataset.comboEditor301?'combo':f.dataset.mealEditor322?'meal':'normal';
  const fold=(title)=>{const d=el('details',null,'nu410-fold');d.append(el('summary',title));return d;};
- function initialize(){root.querySelectorAll('form.product-form').forEach(form=>{
+ function initialize(scope=root){const forms=scope.matches?.('form.product-form')?[scope]:[...scope.querySelectorAll('form.product-form')];forms.forEach(form=>{
   if(form.dataset.editor410||!/^\/painel\/cardapio\/produtos(?:\/\d+)?$/.test(new URL(form.action,location.href).pathname)||form.querySelector('[name=size_kind385]'))return;
   const host=form.querySelector('[data-editor192]');if(host&&!host.dataset.ready328)return;
   if(host?._editor321&&!form.dataset.compact200)return;
@@ -75,6 +75,13 @@
   form.append(heading);grid.append(basic,options);form.append(preview,grid,footer);form.addEventListener('input',update);update();
   form.addEventListener('invalid',event=>{for(let n=event.target.parentElement;n&&n!==form;n=n.parentElement)if(n.tagName==='DETAILS')n.open=true;},true);
  });}
- let scheduled=false;function schedule(){if(scheduled)return;scheduled=true;requestAnimationFrame(()=>{scheduled=false;initialize();});}
- initialize();root.addEventListener('toggle',schedule,true);new MutationObserver(schedule).observe(root,{childList:true,subtree:true});
+ // Never rescan hundreds of product forms for unrelated order or notification updates.
+ let scheduled=false;const pending=new Set();
+ function schedule(scope){if(!scope||scope.nodeType!==1)return;pending.add(scope);if(scheduled)return;scheduled=true;requestAnimationFrame(()=>{scheduled=false;const work=[...pending];pending.clear();work.forEach(initialize);});}
+ initialize();
+ root.addEventListener('toggle',event=>{if(event.target.open)schedule(event.target);},true);
+ new MutationObserver(records=>{for(const record of records){
+  const form=record.target.closest?.('form.product-form');if(form&&!form.dataset.editor410)schedule(form);
+  for(const node of record.addedNodes)if(node.nodeType===1&&(node.matches('form.product-form')||node.querySelector('form.product-form')))schedule(node);
+ }}).observe(root,{childList:true,subtree:true});
 })();

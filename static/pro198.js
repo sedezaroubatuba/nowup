@@ -19,7 +19,7 @@
    const parent=sections.find(s=>s===target||s.contains(target));if(!parent)return false;
    const groups={inicio:['inicio','pedidos-ativos'],resumo:['resumo','estatisticas'],relatorios:['relatorios','mais-pedidos'],perfil:['perfil']};
    const visibleIds=groups[key]||[parent.id];
-   sections.forEach(s=>{const visible=visibleIds.includes(s.id);s.dataset.visible198=String(visible);s.hidden=!visible;s.style.setProperty('display',visible?(s.id==='estatisticas'?'grid':'block'):'none','important');});
+   sections.forEach(s=>{const visible=visibleIds.includes(s.id);if(s.dataset.visible198===String(visible))return;s.dataset.visible198=String(visible);s.hidden=!visible;s.style.setProperty('display',visible?(s.id==='estatisticas'?'grid':'block'):'none','important');});
    for(let e=target;e&&e!==main;e=e.parentElement)if(e.tagName==='DETAILS')e.open=true;
    document.querySelectorAll('a[data-nav198],.pro-sidebar a[href^="#"]').forEach(a=>{const active=a.hash==='#'+key||(a.hash==='#produtos-loja'&&parent.id==='cardapio')||(a.hash==='#perfil'&&parent.id==='perfil')||(a.hash==='#produtos-peso370'&&parent.id==='peso-loja')||(a.hash==='#adicionais'&&parent.id==='adicionais');if(active)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current');});
    // Keep the real forms and legacy URLs; display only the selected subsection.
@@ -80,8 +80,12 @@
    }
    if(root.contains(node)&&node.matches('[data-close-pro-menu]')){event.preventDefault();event.stopImmediatePropagation();close();return;}
    if(node.matches('[data-panel-back-top]')){event.preventDefault();event.stopImmediatePropagation();window.scrollTo({top:0,behavior:'smooth'});return;}
-   if(node.tagName==='A'&&(root.contains(node)||node.closest('.nu198-bottom'))&&node.getAttribute('href')?.startsWith('#')){
-    if(navigate(node.hash)){event.preventDefault();event.stopImmediatePropagation();if(location.hash!==node.hash)history.pushState(null,'',node.hash);window.dispatchEvent(new Event('nowup:merchant-tab528'));}
+   if(node.tagName==='A'&&(root.contains(node)||node.closest('.nu198-bottom,.nu457-merchant-bottom'))){
+    const href=node.getAttribute('href')||'',url=new URL(node.href,location.href);
+    const onlyFeedback=[...new URLSearchParams(location.search).keys()].every(key=>['ok','erro'].includes(key));
+    const local=href.startsWith('#')||(url.origin===location.origin&&url.pathname===location.pathname&&url.hash&&(url.search===location.search||(!url.search&&onlyFeedback)));
+    if(node.target&&node.target!=='_self'||node.hasAttribute('download'))return;
+    if(local&&navigate(url.hash)){event.preventDefault();event.stopImmediatePropagation();const destination=(href.startsWith('#')?location.pathname+location.search:url.pathname+url.search)+url.hash;if(location.pathname+location.search+location.hash!==destination)history.pushState(null,'',destination);window.dispatchEvent(new Event('nowup:merchant-tab528'));}
    }
   },true);
   window.addEventListener('hashchange',()=>navigate(location.hash));

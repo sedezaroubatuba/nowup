@@ -356,7 +356,10 @@ if(typeof document!=='undefined')document.addEventListener('DOMContentLoaded',()
  function filterCategory(){
   if(!selectedCategory)return;
   const entry=categoryCache.get(selectedCategory),query=search.value.trim();let count=0;
-  entry.cards.forEach(({source,node})=>{const text=(source.dataset.name||'')+' '+(source.querySelector('.menu-product-info p')?.textContent||'');const found=window.NowUpSearch179?window.NowUpSearch179.matches(text,query):text.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().includes(query.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase());const match=found&&(!selectedSubcategory261||source.dataset.subcategory261===selectedSubcategory261);if(node.hidden===match)node.hidden=!match;if(match)count++;});
+  entry.cards.forEach(({source,node})=>{const text=(source.dataset.name||'')+' '+(source.querySelector('.menu-product-info p')?.textContent||'');const found=window.NowUpSearch179?window.NowUpSearch179.matches(text,query):text.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().includes(query.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase());const match=found&&(!selectedSubcategory261||source.dataset.subcategory261===selectedSubcategory261);if(node.hidden===match)node.hidden=!match;
+   // Theme rules use display!important; enforce the actual filtered state.
+   if(match)node.style.removeProperty('display');else node.style.setProperty('display','none','important');
+   if(match)count++;});
   const label=count+' '+(count===1?'produto':'produtos');
   if(categoryCount.textContent!==label)categoryCount.textContent=label;
   if(categoryEmpty.hidden!==(count>0))categoryEmpty.hidden=count>0;
