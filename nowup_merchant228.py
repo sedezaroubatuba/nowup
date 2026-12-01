@@ -5,7 +5,7 @@ STAGES = (
     ('new', 'Novos', ('new', 'reviewing', 'awaiting_approval', 'revision_approved')),
     ('preparing', 'Em preparo', ('confirmed', 'preparing', 'ready')),
     ('delivery', 'Em entrega', ('out_for_delivery',)),
-    ('closed', 'Encerrados', ('completed', 'cancelled', 'rejected')),
+    ('closed', 'Encerrados', ('completed', 'cancelled', 'rejected', 'whatsapp')),
 )
 
 
@@ -39,7 +39,7 @@ def board(conn, professional_id, lower, upper, tz):
             if status in statuses:
                 stage['orders'].append(order)
                 break
-    valid = [order for order in today if order['status'] not in ('cancelled', 'rejected')]
+    valid = [order for order in today if order['status'] not in ('cancelled', 'rejected', 'whatsapp')]
     total = sum(order['total_cents'] for order in valid)
     return dict(stages=stages, count=len(today), active=sum(len(s['orders']) for s in stages[:3]),
                 total=total, average=round(total / len(valid)) if valid else 0)

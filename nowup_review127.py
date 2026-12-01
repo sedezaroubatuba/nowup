@@ -1,5 +1,6 @@
 """Revisões de pedido com aprovação explícita e valores em centavos."""
 import json
+from datetime import datetime, timedelta, timezone
 from fastapi import Request, HTTPException
 from fastapi.responses import RedirectResponse
 
@@ -58,6 +59,7 @@ def install(g):
             c.execute('BEGIN IMMEDIATE');initialize(c)
             o=c.execute('SELECT o.* FROM orders o JOIN professionals p ON p.id=o.professional_id WHERE o.id=? AND p.user_id=?',(order_id,u['id'])).fetchone()
             if not o:raise HTTPException(404,'Pedido não encontrado')
+            if o['status']=='new' and o['receive_mode']=='hybrid' and datetime.fromisoformat(o['created_at'])+timedelta(seconds=60)<=datetime.now(timezone.utc):raise HTTPException(409,'Prazo de resposta encerrado; pedido segue para WhatsApp')
             if o['status'] not in EARLY:raise HTTPException(409,'Pedido aguardando resposta ou já confirmado')
             if not o['customer_id']:raise HTTPException(400,'Este fluxo exige um cliente cadastrado')
             qty={str(i['id']):form.get('qty_'+str(i['id']),i['quantity']) for i in c.execute('SELECT * FROM order_items WHERE order_id=?',(order_id,))}

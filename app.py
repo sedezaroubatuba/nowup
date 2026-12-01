@@ -663,6 +663,8 @@ def init_db():
     conn.execute("CREATE INDEX IF NOT EXISTS idx_guest_order_limits ON guest_order_limits(professional_id,phone,created_at)")
     ensure_column(conn, "orders", "cancellation_reason", "TEXT NOT NULL DEFAULT ''")
     conn.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_orders_tracking_token ON orders(tracking_token) WHERE tracking_token!=''")
+    ensure_column(conn, "professionals", "order_receive_mode", "TEXT NOT NULL DEFAULT 'hybrid'")
+    ensure_column(conn, "orders", "receive_mode", "TEXT NOT NULL DEFAULT 'panel'")
     ensure_column(conn, "professionals", "delivery_fee_cents", "INTEGER NOT NULL DEFAULT 0")
     ensure_column(conn, "professionals", "minimum_order_cents", "INTEGER NOT NULL DEFAULT 0")
     ensure_column(conn, "professionals", "prep_minutes", "INTEGER NOT NULL DEFAULT 40")
@@ -1283,23 +1285,30 @@ def native_menu_order(request: Request, slug: str, customer_name: str=Form(...),
         change_for_cents=price_to_cents(change_for) if payment_method=="cash" and change_for.strip() else 0
         if change_for_cents and change_for_cents<total:raise HTTPException(400,"O valor para troco deve cobrir o total do pedido.")
         customer_id=logged['id'] if logged else None
+        mode=p["order_receive_mode"]
+        if mode not in ("panel","hybrid","whatsapp"): mode="panel"
+        if not order_whatsapp_number(p["whatsapp"]):
+            if mode=="whatsapp": raise HTTPException(409,"A loja precisa configurar um WhatsApp válido.")
+            mode="panel"
+        initial_status="whatsapp" if mode=="whatsapp" else "new"
         created=now_iso(); tracking_token=secrets.token_urlsafe(24)
         cur=conn.execute("""INSERT INTO orders(professional_id,customer_id,customer_name,customer_phone,fulfillment_type,address,notes,status,total_cents,whatsapp_opened,created_at,updated_at,subtotal_cents,delivery_fee_cents,neighborhood,address_reference,change_for_cents,tracking_token)
-          VALUES(?,?,?,?,?,?,?,?,?,0,?,?,?,?,?,?,?,?)""",(p["id"],customer_id,customer_name.strip()[:120],customer_phone.strip()[:30],fulfillment_type,address.strip()[:300],notes.strip()[:500],"new",total,created,created,subtotal,delivery_fee,neighborhood.strip()[:120],address_reference.strip()[:220],change_for_cents,tracking_token))
+          VALUES(?,?,?,?,?,?,?,?,?,0,?,?,?,?,?,?,?,?)""",(p["id"],customer_id,customer_name.strip()[:120],customer_phone.strip()[:30],fulfillment_type,address.strip()[:300],notes.strip()[:500],initial_status,total,created,created,subtotal,delivery_fee,neighborhood.strip()[:120],address_reference.strip()[:220],change_for_cents,tracking_token))
         if not logged:
             conn.execute('INSERT INTO guest_order_limits(professional_id,phone,created_at) VALUES(?,?,?)',(p['id'],normalize_phone(customer_phone),created))
             conn.execute('DELETE FROM guest_order_limits WHERE created_at<?',((datetime.now(timezone.utc)-timedelta(days=2)).isoformat(),))
         order_id=cur.lastrowid
-        order_code=f"NU-{order_id:06d}"; conn.execute("UPDATE orders SET payment_method=?,order_code=?,order_origin=? WHERE id=?",(payment_method,order_code,"external" if order_channel=="external" or p["plan_active"]=="cardapio" else "nowup",order_id))
-        conn.execute("INSERT INTO order_status_history(order_id,status,created_at) VALUES(?,?,?)",(order_id,"new",created))
+        order_code=f"NU-{order_id:06d}"; conn.execute("UPDATE orders SET payment_method=?,order_code=?,order_origin=?,receive_mode=? WHERE id=?",(payment_method,order_code,"external" if order_channel=="external" or p["plan_active"]=="cardapio" else "nowup",mode,order_id))
+        conn.execute("INSERT INTO order_status_history(order_id,status,created_at) VALUES(?,?,?)",(order_id,initial_status,created))
         for product,qty,item_notes,chosen,unit in clean_items:
             item_cur=conn.execute("INSERT INTO order_items(order_id,product_id,product_name,quantity,unit_price_cents,notes) VALUES(?,?,?,?,?,?)",(order_id,product["id"],product["name"],qty,unit,item_notes))
             for option in chosen: conn.execute("INSERT INTO order_item_options(order_item_id,option_id,option_name,price_cents) VALUES(?,?,?,?)",(item_cur.lastrowid,option["id"],option["name"],option["price_cents"]))
         if customer_id and fulfillment_type=="delivery" and save_address:
             conn.execute("UPDATE users SET address=?,neighborhood=?,address_reference=? WHERE id=? AND role='customer'",
                          (address.strip()[:300],neighborhood.strip()[:120],address_reference.strip()[:220],logged["id"]))
-        conn.execute("INSERT INTO notifications(user_id,title,message,link,created_at) VALUES(?,?,?,?,?)",(p["user_id"],"Novo pedido no NowUp",f"{order_code} — {customer_name.strip()[:120]}",f"/painel#pedido-{order_id}",created))
-        nowup_push75.enqueue_on_connection(conn,p["user_id"],order_id)
+        if initial_status=="new":
+            conn.execute("INSERT INTO notifications(user_id,title,message,link,created_at) VALUES(?,?,?,?,?)",(p["user_id"],"Novo pedido no NowUp",f"{order_code} — {customer_name.strip()[:120]}",f"/painel#pedido-{order_id}",created))
+            nowup_push75.enqueue_on_connection(conn,p["user_id"],order_id)
         from nowup_checkout229 import remember_checkout
         remember_checkout(conn,logged['id'],p['id'],checkout_key229,checkout_hash229,order_id,created)
         conn.commit(); conn.close()
@@ -1311,8 +1320,26 @@ ORDER_STATUS_LABELS={
   "new":"Aguardando aceite", "confirmed":"Pedido aceito", "preparing":"Em preparo",
   "reviewing":"Em conferência", "awaiting_approval":"Aguardando aprovação do cliente", "revision_approved":"Alteração aprovada",
   "ready":"Pronto", "out_for_delivery":"Saiu para entrega", "completed":"Concluído",
-  "cancelled":"Cancelado", "rejected":"Recusado"
+  "cancelled":"Cancelado", "rejected":"Recusado", "whatsapp":"Continuar pelo WhatsApp"
 }
+
+def order_whatsapp_number(raw):
+    number=re.sub(r'\D','',raw or '')
+    if len(number) in (10,11): number='55'+number
+    return number if len(number) in (12,13) and number.startswith('55') else ''
+
+def expire_hybrid_orders(conn, *, order_id=None, professional_id=None):
+    cutoff=(datetime.now(timezone.utc)-timedelta(seconds=60)).isoformat()
+    scope=""; args=[cutoff]
+    if order_id is not None: scope=" AND id=?"; args.append(order_id)
+    elif professional_id is not None: scope=" AND professional_id=?"; args.append(professional_id)
+    else: return
+    rows=conn.execute("SELECT id FROM orders WHERE receive_mode='hybrid' AND status='new' AND created_at<=?"+scope,args).fetchall()
+    for row in rows:
+        stamp=now_iso()
+        changed=conn.execute("UPDATE orders SET status='whatsapp',updated_at=? WHERE id=? AND receive_mode='hybrid' AND status='new' AND created_at<=?",(stamp,row['id'],cutoff)).rowcount
+        if changed:
+            conn.execute("INSERT INTO order_status_history(order_id,status,created_at) VALUES(?,?,?)",(row['id'],'whatsapp',stamp))
 
 def tracked_order(conn, token: str):
     return conn.execute("""SELECT o.*,p.display_name,p.slug,p.whatsapp,p.prep_minutes,p.pix_key
@@ -1325,21 +1352,35 @@ def order_whatsapp_message(conn, order):
     lines=[f"Olá! Quero falar sobre o pedido {order['order_code']} feito pelo NowUp:",""]
     for item in items:
         lines.append(f"{item['quantity']}x {item['product_name']} — R$ {(item['unit_price_cents']*item['quantity'])/100:.2f}")
+        for opt in conn.execute("SELECT option_name FROM order_item_options WHERE order_item_id=? ORDER BY id",(item["id"],)).fetchall(): lines.append("   + "+opt["option_name"])
         if item["notes"]: lines.append(f"   Obs.: {item['notes']}")
     lines += ["",f"Total: R$ {order['total_cents']/100:.2f}",f"Pagamento: {payment_labels.get(order['payment_method'],'A combinar')}",f"Cliente: {order['customer_name']}"]
+    lines.append("Recebimento: "+("Entrega" if order["fulfillment_type"]=="delivery" else "Retirada"))
+    if order["fulfillment_type"]=="delivery":
+        lines.append("Endereço: "+", ".join(v for v in (order["address"],order["neighborhood"],order["address_reference"]) if v))
+        lines.append(f"Entrega: R$ {order['delivery_fee_cents']/100:.2f}")
+    if order["change_for_cents"]: lines.append(f"Troco para: R$ {order['change_for_cents']/100:.2f}")
+    if order["notes"]: lines.append("Observação: "+order["notes"])
     return "\n".join(lines)
+
+def order_whatsapp_url(conn, order):
+    number=order_whatsapp_number(order["whatsapp"])
+    if not number or order["status"]!="whatsapp": return ""
+    return "https://wa.me/"+number+"?text="+quote(order_whatsapp_message(conn,order),safe="")
 
 @app.get("/pedido/{token}", response_class=HTMLResponse)
 def order_tracking(request: Request, token: str):
     conn=db(); order=tracked_order(conn,token)
     if not order: conn.close(); raise HTTPException(404,"Pedido não encontrado")
+    expire_hybrid_orders(conn,order_id=order["id"]); conn.commit(); order=tracked_order(conn,token)
+    whatsapp_url=order_whatsapp_url(conn,order)
     items=conn.execute("SELECT * FROM order_items WHERE order_id=? ORDER BY id",(order["id"],)).fetchall(); options={}
     for option in conn.execute("""SELECT oio.* FROM order_item_options oio JOIN order_items oi ON oi.id=oio.order_item_id
       WHERE oi.order_id=? ORDER BY oio.id""",(order["id"],)).fetchall(): options.setdefault(option["order_item_id"],[]).append(option)
     history=conn.execute("SELECT * FROM order_status_history WHERE order_id=? ORDER BY id",(order["id"],)).fetchall(); conn.close()
     viewer=current_user(request)
     clear_cart200=bool(viewer and viewer['id']==order['customer_id'] and request.cookies.get('nowup_cart_completed_token')==token)
-    response=templates.TemplateResponse("order_tracking.html",context(request,order=order,items=items,options=options,history=history,status_labels=ORDER_STATUS_LABELS,clear_cart200=clear_cart200))
+    response=templates.TemplateResponse("order_tracking.html",context(request,order=order,items=items,options=options,history=history,status_labels=ORDER_STATUS_LABELS,clear_cart200=clear_cart200,whatsapp_url=whatsapp_url))
     if clear_cart200:
         response.delete_cookie('nowup_cart_completed_token')
         response.delete_cookie('nowup_cart_completed')
@@ -1348,16 +1389,20 @@ def order_tracking(request: Request, token: str):
 
 @app.get("/pedido/{token}/status")
 def order_tracking_status(token: str):
-    conn=db(); order=tracked_order(conn,token); conn.close()
-    if not order: raise HTTPException(404,"Pedido não encontrado")
-    return JSONResponse({"status":order["status"],"label":ORDER_STATUS_LABELS.get(order["status"],order["status"]),"updated_at":order["updated_at"]})
+    conn=db(); order=tracked_order(conn,token)
+    if not order: conn.close(); raise HTTPException(404,"Pedido não encontrado")
+    expire_hybrid_orders(conn,order_id=order["id"]); conn.commit(); order=tracked_order(conn,token); conn.close()
+    return JSONResponse({"status":order["status"],"label":ORDER_STATUS_LABELS.get(order["status"],order["status"]),"updated_at":order["updated_at"]},headers={"Cache-Control":"private, no-store"})
 
 @app.post("/pedido/{token}/whatsapp")
 def order_tracking_whatsapp(token: str):
     conn=db(); order=tracked_order(conn,token)
     if not order: conn.close(); raise HTTPException(404,"Pedido não encontrado")
-    message=order_whatsapp_message(conn,order); conn.execute("UPDATE orders SET whatsapp_opened=1 WHERE id=?",(order["id"],)); conn.commit(); conn.close()
-    return RedirectResponse("/pedido/"+quote(token,safe=""),303)
+    expire_hybrid_orders(conn,order_id=order["id"]); conn.commit(); order=tracked_order(conn,token)
+    url=order_whatsapp_url(conn,order)
+    if not url: conn.close(); raise HTTPException(409,"O pedido não está disponível para encaminhamento.")
+    conn.execute("UPDATE orders SET whatsapp_opened=1 WHERE id=?",(order["id"],)); conn.commit(); conn.close()
+    return RedirectResponse(url,303)
 
 @app.get("/p/{slug}/contato")
 def public_store_contact(slug: str):
@@ -1590,6 +1635,7 @@ def orders_for_day(conn, professional_id, day, status="todos"):
 def pro_panel(request: Request, mes: str="", inicio: str="", fim: str="", pedido_status: str="todos", pedido_dia: str="", abrir_pedido: int=0, conta: int=0):
     u=require_user(request,"professional"); conn=db()
     p=conn.execute("SELECT * FROM professionals WHERE user_id=?",(u["id"],)).fetchone()
+    expire_hybrid_orders(conn,professional_id=p["id"]); conn.commit()
     included_catalog195=nowup_included195.catalog(conn,p["id"])
     shared_extras=conn.execute("SELECT * FROM shared_extras155 WHERE professional_id=? ORDER BY name,id",(p["id"],)).fetchall()
     shared_selected={}
@@ -1678,8 +1724,8 @@ def pro_panel(request: Request, mes: str="", inicio: str="", fim: str="", pedido
           WHERE oi.order_id IN ({placeholders}) ORDER BY oio.id""",order_ids).fetchall():
             order_item_options.setdefault(option["order_item_id"],[]).append(option)
     order_summary=conn.execute("""SELECT COUNT(*) total,
-      COALESCE(SUM(CASE WHEN status!='cancelled' THEN total_cents ELSE 0 END),0) revenue_cents,
-      COALESCE(ROUND(AVG(CASE WHEN status!='cancelled' THEN total_cents END)),0) avg_ticket_cents,
+      COALESCE(SUM(CASE WHEN status NOT IN ('cancelled','whatsapp') THEN total_cents ELSE 0 END),0) revenue_cents,
+      COALESCE(ROUND(AVG(CASE WHEN status NOT IN ('cancelled','whatsapp') THEN total_cents END)),0) avg_ticket_cents,
       SUM(CASE WHEN status='completed' THEN 1 ELSE 0 END) completed,
       SUM(CASE WHEN status='cancelled' THEN 1 ELSE 0 END) cancelled
       FROM orders WHERE professional_id=? AND date(created_at) BETWEEN ? AND ?""",
@@ -1688,7 +1734,7 @@ def pro_panel(request: Request, mes: str="", inicio: str="", fim: str="", pedido
       SUM(oi.quantity) quantity, SUM(oi.quantity*oi.unit_price_cents) revenue_cents,
       COUNT(DISTINCT oi.order_id) order_count
       FROM order_items oi JOIN orders o ON o.id=oi.order_id
-      WHERE o.professional_id=? AND o.status!='cancelled' AND date(o.created_at) BETWEEN ? AND ?
+      WHERE o.professional_id=? AND o.status NOT IN ('cancelled','whatsapp') AND date(o.created_at) BETWEEN ? AND ?
       GROUP BY lower(oi.product_name) ORDER BY quantity DESC,revenue_cents DESC LIMIT 15""",
       (p["id"],start.isoformat(),end.isoformat())).fetchall()
     store_notifications=conn.execute("SELECT * FROM notifications WHERE user_id=? ORDER BY id DESC LIMIT 30",(u["id"],)).fetchall()
@@ -1728,9 +1774,10 @@ def request_store_plan(request: Request, plan: str=Form(...), offer_mode: str=Fo
 def pro_new_orders(request: Request, after: int=0):
     u=require_user(request,"professional"); conn=db()
     p=conn.execute("SELECT id FROM professionals WHERE user_id=?",(u["id"],)).fetchone()
+    expire_hybrid_orders(conn,professional_id=p["id"]); conn.commit()
     lower,upper=order_day_bounds(datetime.now(SAO_PAULO_TZ).date())
     rows=conn.execute("""SELECT id,customer_name,total_cents,created_at FROM orders
-      WHERE professional_id=? AND id>? AND created_at>=? AND created_at<? ORDER BY id ASC LIMIT 10""",(p["id"],max(0,after),lower,upper)).fetchall()
+      WHERE professional_id=? AND id>? AND created_at>=? AND created_at<? AND status!='whatsapp' ORDER BY id ASC LIMIT 10""",(p["id"],max(0,after),lower,upper)).fetchall()
     latest=conn.execute("SELECT COALESCE(MAX(id),0) FROM orders WHERE professional_id=?",(p["id"],)).fetchone()[0]
     pending=conn.execute("SELECT COUNT(*) FROM orders WHERE professional_id=? AND status='new'",(p["id"],)).fetchone()[0]
     pending_order=conn.execute("SELECT id,order_code,customer_name,total_cents,created_at,status FROM orders WHERE professional_id=? AND status='new' ORDER BY id DESC LIMIT 1",(p["id"],)).fetchone()
@@ -1978,6 +2025,18 @@ def pro_carousel_layout235(request: Request, carousel_layout235: str=Form(...)):
         conn.close()
     return RedirectResponse("/painel?ok=exibicao#cardapio",303)
 
+@app.post("/painel/recebimento-pedidos")
+def set_order_receive_mode(request: Request, mode: str=Form(...)):
+    u=require_user(request,"professional")
+    if mode not in ("panel","hybrid","whatsapp"): raise HTTPException(400,"Modo inválido")
+    conn=db()
+    p=conn.execute("SELECT whatsapp FROM professionals WHERE user_id=?",(u["id"],)).fetchone()
+    if not p: conn.close(); raise HTTPException(404)
+    if mode in ("hybrid","whatsapp") and not order_whatsapp_number(p["whatsapp"]):
+        conn.close(); raise HTTPException(400,"Configure um WhatsApp válido com DDD antes de ativar.")
+    conn.execute("UPDATE professionals SET order_receive_mode=? WHERE user_id=?",(mode,u["id"])); conn.commit(); conn.close()
+    return RedirectResponse("/painel?ok=recebimento#configuracoes",303)
+
 @app.post("/painel/cardapio/configuracoes")
 def pro_menu_settings(request: Request, delivery_fee: str=Form("0"), minimum_order: str=Form("0"), prep_minutes: int=Form(40), pix_key: str=Form(""), allows_delivery: Optional[str]=Form(None), allows_pickup: Optional[str]=Form(None)):
     u=require_user(request,"professional"); conn=db()
@@ -2054,11 +2113,14 @@ def pro_product_delete(request: Request, product_id: int):
 @app.post("/painel/pedidos/{order_id}/status")
 def pro_order_status(request: Request, order_id: int, status: str=Form(...), reason: str=Form("")):
     u=require_user(request,"professional")
-    allowed={"reviewing","new","confirmed","preparing","ready","out_for_delivery","completed","cancelled","rejected"}
+    allowed={"reviewing","new","confirmed","preparing","ready","out_for_delivery","completed","cancelled","rejected","whatsapp"}
     if status not in allowed: raise HTTPException(400,"Status inválido")
     conn=db(); conn.execute("BEGIN IMMEDIATE"); p=conn.execute("SELECT id FROM professionals WHERE user_id=?",(u["id"],)).fetchone()
-    order=conn.execute("SELECT id,status,customer_id,tracking_token FROM orders WHERE id=? AND professional_id=?",(order_id,p["id"])).fetchone()
+    expire_hybrid_orders(conn,professional_id=p["id"])
+    order=conn.execute("SELECT id,status,customer_id,tracking_token FROM orders WHERE id=? AND professional_id=?"+(" FOR UPDATE" if getattr(conn,"dialect","sqlite")=="postgres" else ""),(order_id,p["id"])).fetchone()
     if not order: conn.close(); raise HTTPException(404,"Pedido não encontrado")
+    if order["status"]=="whatsapp":
+        conn.commit(); conn.close(); raise HTTPException(409,"Pedido encaminhado ao WhatsApp; não pode ser aceito no NowUp.")
     if order["status"]=='awaiting_approval' and status not in {'cancelled','rejected'}:
         conn.close(); raise HTTPException(409,"Aguarde a aprovação do cliente")
     if status=='reviewing' and order["status"] not in {'new','reviewing','revision_approved'}:
@@ -2068,7 +2130,7 @@ def pro_order_status(request: Request, order_id: int, status: str=Form(...), rea
     if status==order["status"]:
         conn.rollback(); conn.close(); return RedirectResponse(f"/painel?abrir_pedido={order_id}#pedido-{order_id}",303)
     rank={"reviewing":0,"revision_approved":0,"new":0,"confirmed":1,"preparing":2,"ready":3,"out_for_delivery":4,"completed":5}
-    if order["status"] in {"completed","cancelled","rejected"} or (status in rank and rank[status]<rank.get(order["status"],0)):
+    if order["status"] in {"completed","cancelled","rejected","whatsapp"} or (status in rank and rank[status]<rank.get(order["status"],0)):
         conn.rollback(); conn.close(); return RedirectResponse(f"/painel?erro=pedido-encerrado&abrir_pedido={order_id}#pedido-{order_id}",303)
     reason=reason.strip()[:300]
     if status in {"cancelled","rejected"} and not reason:
@@ -2088,7 +2150,7 @@ def pro_order_edit(request: Request, order_id: int, customer_name: str=Form(...)
     u=require_user(request,"professional"); conn=db(); conn.execute("BEGIN IMMEDIATE"); p=conn.execute("SELECT id,plan_active,offer_mode FROM professionals WHERE user_id=?",(u["id"],)).fetchone()
     order=conn.execute("SELECT id,status FROM orders WHERE id=? AND professional_id=?",(order_id,p["id"])).fetchone()
     if not order: conn.close(); raise HTTPException(404,"Pedido não encontrado")
-    if order["status"] in {"awaiting_approval","reviewing","revision_approved","completed","cancelled","rejected"}:
+    if order["status"] in {"awaiting_approval","reviewing","revision_approved","completed","cancelled","rejected","whatsapp"}:
         conn.rollback();conn.close();return RedirectResponse(f"/painel?erro=pedido-encerrado&abrir_pedido={order_id}#pedido-{order_id}",303)
     fulfillment_type="delivery" if fulfillment_type=="delivery" else "pickup"
     if payment_method not in {"pix","cash","credit","debit","on_delivery"}: payment_method="pix"
@@ -2137,8 +2199,8 @@ def customer_order_summary202(conn, customer_id):
       o.updated_at,p.display_name FROM orders o JOIN professionals p ON p.id=o.professional_id
       WHERE o.customer_id=? AND o.tracking_token!='' AND
       (o.status IN ('new','reviewing','awaiting_approval','revision_approved','confirmed','preparing','ready','out_for_delivery')
-       OR (o.status IN ('completed','cancelled','rejected') AND o.updated_at>=?))
-      ORDER BY CASE WHEN o.status IN ('completed','cancelled','rejected') THEN 1 ELSE 0 END,o.id DESC""",(customer_id,cutoff)).fetchall()
+       OR (o.status IN ('completed','cancelled','rejected','whatsapp') AND o.updated_at>=?))
+      ORDER BY CASE WHEN o.status IN ('completed','cancelled','rejected','whatsapp') THEN 1 ELSE 0 END,o.id DESC""",(customer_id,cutoff)).fetchall()
     result=[]
     for row in rows:
         label=ORDER_STATUS_LABELS.get(row["status"],"Acompanhar pedido")
@@ -2819,7 +2881,7 @@ def order_chat_send(request: Request, order_id: int, message: str=Form(...)):
     body=message.strip()
     if not body or len(body)>1500:
         conn.close(); raise HTTPException(400,"Escreva uma mensagem de até 1500 caracteres")
-    if order["status"] in {"completed","cancelled","rejected"}:
+    if order["status"] in {"completed","cancelled","rejected","whatsapp"}:
         conn.close(); raise HTTPException(400,"Este pedido foi encerrado")
     conn.execute("INSERT INTO order_messages(order_id,sender_role,body,created_at) VALUES(?,?,?,?)",(order_id,u["role"],body,now_iso()))
     recipient=order["owner_id"] if u["role"]=="customer" else order["customer_id"]
