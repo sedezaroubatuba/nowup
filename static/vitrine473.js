@@ -8,7 +8,37 @@
   const cartKey = slug => 'nowup-cart:' + (customer ? 'u:' + customer + ':' : '') + '/p/' + slug;
   const menuUrl = slug => '/p/' + slug + '/menu';
   const entries = slug => new Map(JSON.parse(storage.getItem(cartKey(slug)) || '[]'));
+  const infoKey = slug => cartKey(slug).replace('nowup-cart:', 'nowup-cart-info:');
+  const summary = rows => [...rows.values()].reduce((acc,row)=>{
+    const q=Number(row?.quantity), price=Number(row?.unitPrice);
+    if(Number.isSafeInteger(q)&&q>0&&q<=99&&Number.isSafeInteger(price)&&price>=0){acc.count+=q;acc.subtotal+=q*price;}
+    return acc;
+  },{count:0,subtotal:0});
+  const money = cents => (cents/100).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
+  function ensureSavedCarts(){
+    const list=document.querySelector('.nu534-carts .nu510-cart-list');
+    if(!list)return;
+    const prefix=cartKey('');
+    const known=new Set([...list.querySelectorAll('[data-vitrine-cart]')].map(a=>a.dataset.slug));
+    try{
+      for(let i=0;i<storage.length;i++){
+        const key=storage.key(i);
+        if(!key?.startsWith(prefix))continue;
+        const slug=key.slice(prefix.length);
+        if(!slugPattern.test(slug)||known.has(slug))continue;
+        try{if(!summary(entries(slug)).count)continue;}catch(_){continue;}
+        let metadata={};try{metadata=JSON.parse(storage.getItem(infoKey(slug))||'{}')||{};}catch(_){}
+        const a=document.createElement('a');a.className='vitrine-cart nu495-header-cart';a.dataset.vitrineCart='';a.dataset.slug=slug;
+        a.dataset.storeName=String(metadata.name||slug.replace(/-/g,' '));a.href=menuUrl(slug)+'?vitrine_carrinho=1';
+        const count=document.createElement('span');count.dataset.vitrineCount='';count.setAttribute('aria-hidden','true');
+        const name=document.createElement('span');name.className='nu510-cart-name';name.textContent=a.dataset.storeName;
+        const detail=document.createElement('small');detail.className='nu534-cart-summary';detail.dataset.nu534Summary='';
+        a.append(count,name,detail);list.insertBefore(a,list.querySelector('.nu510-cart-empty'));known.add(slug);
+      }
+    }catch(_){}
+  }
 
+  const summaryForLink = link => summary(entries(link.dataset.slug));
   function refresh() {
     root.querySelectorAll('[data-vitrine-item]').forEach(button => {
       const item=JSON.parse(button.dataset.vitrineItem);
@@ -29,14 +59,22 @@
       step.querySelector('span').textContent=String(quantity);
       step.lastElementChild.disabled=button.disabled||quantity>=Math.max(1,Math.min(99,Number(item.max)||99));
     });
+    ensureSavedCarts();
     let total=0;
     document.querySelectorAll('[data-vitrine-cart]').forEach(link => {
-      let count = 0;
-      try { count = [...entries(link.dataset.slug).values()].reduce((n, row) => n + Number(row.quantity || 0), 0); } catch (_) {}
-      total += count;
-      link.hidden = count < 1;
-      link.querySelector('[data-vitrine-count]').textContent = String(count);
-      link.setAttribute('aria-label', 'Carrinho '+(link.querySelector('.nu510-cart-name')?.textContent||'')+', ' + count + (count === 1 ? ' item' : ' itens'));
+      let totals={count:0,subtotal:0};
+      try { totals=summaryForLink(link); } catch (_) {}
+      const {count,subtotal}=totals;
+      total+=count;link.hidden=count<1;
+      link.querySelector('[data-vitrine-count]').textContent=String(count);
+      const details=link.querySelector('[data-nu534-summary]');
+      const name=link.dataset.storeName||'Loja';
+      const minimum=Number(link.dataset.minimum);
+      const known=link.hasAttribute('data-minimum')&&Number.isSafeInteger(minimum)&&minimum>=0;
+      const remaining=known?Math.max(0,minimum-subtotal):0;
+      if(details)details.textContent=money(subtotal)+' · '+(known?(remaining?'Faltam '+money(remaining)+' para o mínimo':'Mínimo atingido'):'Confira o mínimo na loja');
+      if(details)details.dataset.ready=String(known&&!remaining);
+      link.setAttribute('aria-label','Carrinho de '+name+', '+count+(count===1?' item':' itens')+'. Finalizar separadamente.');
     });
     const summary=document.querySelector('[data-nu510-total]'); if(summary) summary.textContent=String(total);
     const empty=document.querySelector('.nu510-cart-empty'); if(empty) empty.hidden=total>0;
@@ -61,9 +99,8 @@
       else cart.set(id, {productId:item.id, name:item.name, unitPrice:item.price, quantity:quantity+delta,
         notes:'', options:[], utensils:false, max});
       storage.setItem(cartKey(item.slug), JSON.stringify([...cart]));
-      if (customer) localStorage.setItem('nowup-cart-info:u:' + customer + ':/p/' + item.slug,
-        JSON.stringify({name:item.store, updated:Date.now()}));
-      delete status.dataset.error;status.textContent = delta>0 ? item.name + ' adicionado ao carrinho.' : 'Quantidade atualizada.';
+      storage.setItem(infoKey(item.slug), JSON.stringify({name:item.store, updated:Date.now()}));
+      delete status.dataset.error;status.textContent = delta>0 ? item.name + ' adicionado ao carrinho de '+item.store+'.' : 'Quantidade atualizada.';
       refresh();
       window.dispatchEvent(new Event('nowup-cart-changed'));
       if(delta>0) window.NOWUP_CART_BAG366?.added(source);
@@ -96,6 +133,7 @@
   }
   window.addEventListener('pageshow', refresh);
   window.addEventListener('storage', refresh);
+  window.addEventListener('nowup-cart-changed', refresh);
   refresh();
   root.querySelectorAll('.nu510-expand').forEach(button=>{
     button.addEventListener('click',()=>{

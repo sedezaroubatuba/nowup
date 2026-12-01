@@ -126,7 +126,9 @@ def validate(g,conn,p,cart_json,fulfillment_type,payment_method,address,neighbor
         raise HTTPException(400,"Informe o endereço para entrega")
     if fulfillment_type=="delivery" and not p["allows_delivery"]: raise HTTPException(400,"Esta loja não realiza entregas")
     if not stock_only391 and fulfillment_type=="pickup" and not p["allows_pickup"]: raise HTTPException(400,"Esta loja não permite retirada")
-    if not stock_only391 and subtotal < (p["minimum_order_cents"] or 0): raise HTTPException(400,"O pedido não atingiu o valor mínimo")
+    if not stock_only391 and subtotal < (p["minimum_order_cents"] or 0):
+        minimum=int(p["minimum_order_cents"])
+        raise HTTPException(400,f"O pedido não atingiu o valor mínimo desta loja. Mínimo: {money(minimum)}. Faltam {money(minimum-subtotal)} em produtos, sem incluir a entrega.")
     delivery_fee=0
     if fulfillment_type=="delivery":
         try: delivery_fee,neighborhood=g['delivery_quote89'](conn,p,neighborhood)
