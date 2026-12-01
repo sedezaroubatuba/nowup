@@ -1,0 +1,10 @@
+FROM python:3.12-slim
+WORKDIR /app
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt pytest httpx beautifulsoup4
+COPY . .
+# Tests use isolated temporary SQLite fixtures; no production network credentials.
+RUN NOWUP_DB_ENGINE=sqlite NOWUP_HTTPS=0 NOWUP_PUBLIC_ORIGIN=http://testserver PYTHONPATH=/app python -m pytest -q tests/test_checkout247.py tests/test_store_carts534.py
+# Serve only an immutable successful-test signal, not application files or data.
+RUN mkdir -p /tmp/nowup-check && printf 'NowUp homologacao: testes de checkout aprovados\n' > /tmp/nowup-check/index.html
+CMD ["sh","-c","exec python -m http.server ${PORT:-10000} --bind 0.0.0.0 --directory /tmp/nowup-check"]
