@@ -1089,6 +1089,10 @@ def profile(request: Request, slug: str):
       FROM professionals p WHERE p.slug=? AND p.blocked=0 AND p.admission_status='approved' AND p.plan_active!='none'
     """,(slug,)).fetchone()
     if not p: conn.close(); raise HTTPException(404,"Profissional não encontrado")
+    if p['plan_active'] in ('cardapio','ambos') and p['is_premium'] and p['offer_mode'] in ('menu','catalog'):
+        conn.close()
+        destination='/p/'+quote(slug,safe='')+'/menu'
+        return RedirectResponse(destination+('?' + request.url.query if request.url.query else ''),303)
     conn.execute("UPDATE professionals SET views=views+1 WHERE id=?",(p["id"],))
     conn.execute("INSERT INTO analytics_events(professional_id,event_type,created_at) VALUES(?,?,?)",(p["id"],"profile_view",now_iso())); conn.commit()
     photos=conn.execute("SELECT * FROM photos WHERE professional_id=? ORDER BY is_cover DESC,id DESC",(p["id"],)).fetchall()
@@ -1419,7 +1423,7 @@ def signup_pro_page(request: Request):
 def signup_professional(name: str=Form(...), email: str=Form(...), phone: str=Form(...), password: str=Form(...), password_confirm: str=Form(...), accept_terms: Optional[str]=Form(None), doc_type: str=Form(...), document: str=Form(...), business_type: str=Form("professional"), offer_mode: str=Form("services"), plan: str=Form(...), city: str=Form(...), neighborhood: str=Form(""), cep: str=Form(""), description: str=Form(""), services: str=Form(""), category_ids: list[int]=Form(default=[]), address: str=Form(""), state: str=Form("")):
     if not all(v.strip() for v in (name,address,neighborhood,city)) or state not in nowup_admin205.UFS:
         return RedirectResponse("/cadastro/profissional?erro=endereco",303)
-    if plan != 'cardapio':
+    if plan not in ('cardapio','ambos'):
         return RedirectResponse('/cadastro/profissional?erro=plano',303)
     if offer_mode not in ('menu','catalog'):
         return RedirectResponse('/cadastro/profissional?erro=plano',303)
@@ -1695,7 +1699,7 @@ def pro_panel(request: Request, mes: str="", inicio: str="", fim: str="", pedido
 @app.post('/painel/plano')
 def request_store_plan(request: Request, plan: str=Form(...), offer_mode: str=Form('services')):
     user=require_user(request,'professional')
-    if plan != 'cardapio' or offer_mode not in ('menu','catalog'):
+    if plan not in ('cardapio','ambos') or offer_mode not in ('menu','catalog'):
         return RedirectResponse('/painel?erro=plano#plano',303)
     conn=db()
     conn.execute('UPDATE professionals SET plan_requested=?,plan_requested_offer=? WHERE user_id=?',(plan,offer_mode,user['id']))
@@ -2544,7 +2548,7 @@ def admin_review_professional(request: Request, pid:int, decision:str, reason:st
     if pro["is_demo"]: conn.rollback(); conn.close(); return RedirectResponse("/admin?erro=perfil-demo#profissionais",303)
     if decision=='approved' and not pro["email_verified"]:
         conn.rollback(); conn.close(); return RedirectResponse("/admin?erro=email-pendente#profissionais",303)
-    if decision=='approved' and pro['plan_requested'] not in ('cardapio','vitrine','ambos'):
+    if decision=='approved' and pro['plan_requested'] not in ('cardapio','ambos'):
         conn.rollback();conn.close();return RedirectResponse('/admin?erro=plano#profissionais',303)
     if decision=='approved' and not (payment_confirmed=='1' or complimentary=='1'):
         conn.rollback();conn.close();return RedirectResponse('/admin?erro=pagamento#profissionais',303)
@@ -2570,7 +2574,7 @@ def admin_approve_store_plan(request: Request,pid:int,payment_confirmed: str=For
         return RedirectResponse('/admin?erro=pagamento#profissionais',303)
     conn=db();conn.execute('BEGIN IMMEDIATE')
     p=conn.execute("SELECT * FROM professionals WHERE id=? AND admission_status='approved' AND blocked=0",(pid,)).fetchone()
-    if not p or p['plan_requested'] not in ('cardapio','vitrine','ambos'):
+    if not p or p['plan_requested'] not in ('cardapio','ambos'):
         conn.rollback();conn.close();return RedirectResponse('/admin?erro=plano#profissionais',303)
     conn.execute("UPDATE professionals SET plan_active=plan_requested,is_premium=CASE WHEN plan_requested IN ('cardapio','ambos') THEN 1 ELSE 0 END,offer_mode=CASE WHEN plan_requested='vitrine' THEN 'services' WHEN plan_requested_offer IN ('menu','catalog') THEN plan_requested_offer ELSE offer_mode END,plan_granted=?,plan_requested='',plan_requested_offer='' WHERE id=?",(1 if complimentary=='1' else 0,pid))
     conn.commit();conn.close();return RedirectResponse('/admin?ok=plano#profissionais',303)

@@ -7,7 +7,8 @@ from datetime import date, datetime, timezone
 from fastapi import APIRouter, Form, HTTPException, Request
 from fastapi.responses import RedirectResponse
 
-PLANS = {'vitrine': ('Só vitrine', 4990), 'cardapio': ('Só cardápio/catálogo', 4990), 'ambos': ('Vitrine + cardápio/catálogo', 9990)}
+PLANS = {'cardapio': ('Cardápio Digital', 4990), 'ambos': ('Vitrine NowUp + Cardápio Digital', 9990)}
+HISTORICAL_PLANS = {'vitrine': ('Vitrine (plano antigo)', 4990), **PLANS}
 LABELS = {'pending':'Aguardando pagamento', 'paid':'Pago', 'overdue':'Em atraso', 'failed':'Pagamento recusado', 'cancelled':'Cancelado'}
 
 def next_month(day):
@@ -47,7 +48,7 @@ def apply_test(conn, pid, action):
         conn.execute('UPDATE billing97_test SET status=? WHERE professional_id=?', (action,pid))
     status = 'cancelled' if action == 'cancelled' else action
     conn.execute('INSERT INTO billing97_history(professional_id,plan,cents,status,due,created) VALUES(?,?,?,?,?,?)',
-        (pid,row['plan'],PLANS[row['plan']][1],status,row['due'],datetime.now(timezone.utc).isoformat()))
+        (pid,row['plan'],HISTORICAL_PLANS[row['plan']][1],status,row['due'],datetime.now(timezone.utc).isoformat()))
 
 def install(app, db, require_user, templates, context):
     router = APIRouter()
@@ -69,7 +70,7 @@ def install(app, db, require_user, templates, context):
             sub=conn.execute('SELECT * FROM billing97_test WHERE professional_id=?',(pro['id'],)).fetchone()
             history=conn.execute('SELECT * FROM billing97_history WHERE professional_id=? ORDER BY id DESC LIMIT 100',(pro['id'],)).fetchall()
         conn.close()
-        return templates.TemplateResponse('billing97.html',context(request,pro=pro,sub=sub,history=history,plans=PLANS,labels=LABELS))
+        return templates.TemplateResponse('billing97.html',context(request,pro=pro,sub=sub,history=history,plans=PLANS,historical_plans=HISTORICAL_PLANS,labels=LABELS))
 
     @router.get('/admin/assinaturas')
     def admin(request: Request):
@@ -79,12 +80,12 @@ def install(app, db, require_user, templates, context):
                 FROM professionals p LEFT JOIN billing97_test b ON b.professional_id=p.id WHERE p.is_demo=0 ORDER BY p.id DESC''').fetchall()
             events=conn.execute('SELECT * FROM billing97_inbox ORDER BY received DESC LIMIT 100').fetchall()
         conn.close()
-        response=templates.TemplateResponse('billing97_admin.html',context(request,rows=rows,events=events,plans=PLANS,labels=LABELS,csrf=token))
+        response=templates.TemplateResponse('billing97_admin.html',context(request,rows=rows,events=events,plans=PLANS,historical_plans=HISTORICAL_PLANS,labels=LABELS,csrf=token))
         response.set_cookie('billing97_csrf',token,httponly=True,samesite='strict',secure=request.url.scheme=='https',path='/')
         return response
 
     @router.post('/admin/assinaturas/teste')
-    def simulate(request: Request, pid:int=Form(...), action:str=Form(...), plan:str=Form('vitrine'), token:str=Form(...)):
+    def simulate(request: Request, pid:int=Form(...), action:str=Form(...), plan:str=Form('cardapio'), token:str=Form(...)):
         require_user(request,'admin')
         if not csrf(request) or not hmac.compare_digest(csrf(request),token): raise HTTPException(403,'Atualize a página e tente novamente')
         if action not in ('create','paid','failed','overdue','cancelled','renew'): raise HTTPException(400,'Ação inválida')

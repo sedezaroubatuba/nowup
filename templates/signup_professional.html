@@ -11,7 +11,7 @@
 <input class="input" type="password" name="password" placeholder="Senha (mín. 8 caracteres)" minlength="8" required>
 <input class="input" type="password" name="password_confirm" placeholder="Confirme sua senha" minlength="8" required>
 <select name="business_type" required><option value="restaurant">Restaurante ou lanchonete</option><option value="store">Loja ou comércio</option><option value="convenience">Conveniência ou adega</option></select>
-<label>Plano disponível<input class="input" value="Cardápio Digital — R$ 49,90/mês (link próprio)" disabled></label><input type="hidden" name="plan" value="cardapio"><label>Tipo de produtos<select name="offer_mode" required><option value="menu">Cardápio — comidas e bebidas</option><option value="catalog">Catálogo — produtos da loja</option></select><small>No lançamento, apenas o Cardápio Digital está disponível. A Vitrine NowUp será liberada futuramente.</small></label>
+<label>Escolha seu plano<select name="plan" required><option value="cardapio">Cardápio Digital — R$ 49,90/mês</option><option value="ambos">Vitrine NowUp + Cardápio Digital — R$ 99,90/mês</option></select></label><label>Tipo de produtos<select name="offer_mode" required><option value="menu">Cardápio — comidas e bebidas</option><option value="catalog">Catálogo — produtos da loja</option></select><small>O plano Vitrine já inclui o Cardápio Digital. Você pode solicitar upgrade depois, sem criar outra loja.</small></label>
 <select name="doc_type"><option>CNPJ</option><option>CPF</option></select>
 <input class="input" name="document" placeholder="CNPJ ou CPF" required>
 <select name="city" required>{% for c in active_cities %}<option value="{{c}}">{{c}}</option>{% endfor %}</select>
