@@ -12,11 +12,11 @@ def test_shared_cardapio_guest_sees_customer_only_entry(checkout, monkeypatch):
     monkeypatch.setattr(m, "current_user", lambda request: None)
     redirect = client.get(f"/p/{slug}/cardapio", follow_redirects=False)
     assert redirect.status_code == 303
-    assert redirect.headers["location"] == f"/p/{slug}/menu?conta=1"
+    assert redirect.headers["location"] == f"/p/{slug}/menu?origem=externo"
     page = client.get(redirect.headers["location"])
     assert page.status_code == 200
-    assert "Criar conta de cliente" in page.text
-    assert "Já sou cliente" in page.text
+    assert "nu-store-scoped" in page.text
+    assert '"externalScope": true' in page.text
     assert "Painel profissional" not in page.text
     client_login = client.get("/entrar?tipo=cliente")
     assert client_login.status_code == 200

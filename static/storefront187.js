@@ -178,7 +178,7 @@ document.addEventListener('DOMContentLoaded',()=>{
  search.addEventListener('click',()=>{if(body.classList.contains('nu187-store-home'))showProducts(true);});
  search.addEventListener('keydown',event=>{if(body.classList.contains('nu187-store-home')&&(event.key==='Enter'||event.key.length===1))showProducts();});
  search.addEventListener('input',()=>{if(body.classList.contains('nu187-store-home')&&search.value)showProducts();});
- back.addEventListener('click',()=>{if(selectedCategory!==null){collapseCategory();return;}if(desktop228.matches||body.classList.contains('nu187-store-home'))location.href='/';else showHome();});
+ back.addEventListener('click',()=>{if(selectedCategory!==null){collapseCategory();return;}if(document.body.classList.contains('nu-store-scoped')){showHome();return;}if(desktop228.matches||body.classList.contains('nu187-store-home'))location.href=document.body.classList.contains('nu-merchant-preview')?'/?visualizar=1':'/';else showHome();});
  intro.querySelector('[data-store-promotion187]')?.addEventListener('click',()=>showProducts());
  window.addEventListener('nowup-cart-changed',()=>cartRefreshers.forEach(fn=>fn()));
  desktop228.addEventListener('change',()=>showHome());

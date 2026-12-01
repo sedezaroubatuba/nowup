@@ -6,7 +6,9 @@
   const customerId=Number.isSafeInteger(Number(cfg.customerId))&&Number(cfg.customerId)>0?Number(cfg.customerId):null;
   const key=customerId?`nowup-cart:u:${customerId}:${path}`:`nowup-cart:${path}`;
   const infoKey=`nowup-cart-info:${customerId?`u:${customerId}:`:''}${path}`;
-  if(cfg.ownerView || !customerId)return; // Staff previews cannot mutate carts.
+  if(cfg.ownerView)return; // Staff previews cannot mutate carts.
+  const guestKey=`nowup-cart:${path}`;
+  if(customerId)try{const pending=sessionStorage.getItem("nowup-guest-checkout")===path;if(pending){const guest=JSON.parse(localStorage.getItem(guestKey)||"[]"),saved=new Map(JSON.parse(localStorage.getItem(key)||"[]"));for(const [id,v] of guest){const prev=saved.get(id);saved.set(id,prev?{...prev,quantity:Math.min(prev.max||99,prev.quantity+v.quantity)}:v)}localStorage.setItem(key,JSON.stringify([...saved]));localStorage.removeItem(guestKey);localStorage.removeItem("nowup-cart-info:"+path);sessionStorage.removeItem("nowup-guest-checkout")}}catch(_){}
   // A confirmação do servidor limpa também o carrinho de quem comprou sem conta.
   const completed=document.cookie.match(/(?:^|;\s*)nowup_cart_completed=([^;]+)/);
   if(completed){try{const slug=decodeURIComponent(completed[1]);if(path.endsWith('/p/'+slug)){localStorage.removeItem(key);localStorage.removeItem(infoKey);document.cookie='nowup_cart_completed=; Max-Age=0; Path=/';}}catch(_){}}
@@ -17,6 +19,7 @@
     let lastPayload='',token='';
     checkoutForm229.addEventListener('submit',async event=>{
       event.preventDefault();
+      if(!customerId){loginForCheckout();return;}
       if(checkoutForm229.dataset.submitting229==='1')return;
       const fields=[...new FormData(checkoutForm229)].filter(([name])=>name!=='request_key');const payload=JSON.stringify(fields);
       const snapshot=localStorage.getItem(key);
@@ -87,7 +90,9 @@
   root.querySelectorAll('[data-category-filter]').forEach(b=>b.addEventListener('click',()=>{category=b.dataset.categoryFilter;root.querySelectorAll('[data-category-filter]').forEach(x=>x.classList.toggle('active',x===b));filter();}));
   search?.addEventListener('input',filter);
   root.querySelector('[data-cart-summary]')?.addEventListener('click',()=>{const summary=root.querySelector('.menu-cart');summary?.scrollIntoView({behavior:'smooth',block:'center'});summary?.focus({preventScroll:true});});
-  checkout.addEventListener('click',()=>dialog.showModal());dockCheckout?.addEventListener('click',()=>{if(!checkout.disabled)dialog.showModal()});dialog.querySelector('[data-dialog-close]')?.addEventListener('click',()=>dialog.close());
+  function loginForCheckout(){try{sessionStorage.setItem('nowup-guest-checkout',path)}catch(_){}const url=new URL('/entrar',location.origin);url.searchParams.set('tipo','cliente');url.searchParams.set('loja',cfg.slug);if(cfg.externalScope)url.searchParams.set('origem','externo');location.assign(url.pathname+url.search)}
+  function proceed(){if(checkout.disabled)return;if(!customerId){loginForCheckout();return}dialog.showModal()}
+  checkout.addEventListener('click',proceed);dockCheckout?.addEventListener('click',proceed);dialog.querySelector('[data-dialog-close]')?.addEventListener('click',()=>dialog.close());
   function checkoutFields(){const delivery=fulfillment?.value==='delivery',address=dialog.querySelector('[data-address]');if(address){address.hidden=!delivery;address.querySelectorAll('input').forEach(i=>i.required=delivery)}const change=dialog.querySelector('[data-change]');if(change)change.hidden=payment?.value!=='cash';render()}
   fulfillment?.addEventListener('change',checkoutFields);payment?.addEventListener('change',checkoutFields);// Cart is cleared only after the server confirms a successfully created order.
   const slides=[...root.querySelectorAll('.nu-daily-slide')],dots=[...root.querySelectorAll('[data-promo-index]')];let promoIndex=0;const showPromo=i=>{promoIndex=i;slides.forEach((s,n)=>s.classList.toggle('active',n===i));dots.forEach((d,n)=>d.classList.toggle('active',n===i))};dots.forEach((d,i)=>d.addEventListener('click',()=>showPromo(i)));if(slides.length>1)setInterval(()=>showPromo((promoIndex+1)%slides.length),4000);

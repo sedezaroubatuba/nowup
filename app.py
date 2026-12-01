@@ -265,6 +265,8 @@ def context(request: Request, **kwargs):
     customer_auth_view = (request.url.path == "/cadastro/cliente" or
                           (request.url.path == "/entrar" and request.query_params.get("tipo") == "cliente"))
     merchant_session = bool(signed_in and signed_in["role"] == "professional")
+    scope_cookie=request.cookies.get("nowup_store_scope","")
+    store_scope=scope_cookie if re.fullmatch(r"[a-z0-9-]{1,150}",scope_cookie) and customer_auth_view else ""
     merchant_preview = merchant_session and (public_store_view or request.url.path in ("/", "/profissionais"))
     merchant_login = request.url.path == "/lojista/entrar" or (request.url.path == "/entrar" and request.query_params.get("tipo") == "profissional")
     customer_only_view = public_store_view or customer_auth_view or merchant_preview
@@ -286,6 +288,7 @@ def context(request: Request, **kwargs):
         "user": storefront_user,
         "store_staff_preview": store_staff_preview,
         "merchant_preview": merchant_preview,
+        "store_scope": store_scope,
         "merchant_workspace": bool((merchant_session and not merchant_preview and not customer_auth_view) or merchant_login),
         "categories": cats,
         "banners": banners,
@@ -913,6 +916,7 @@ def home(request: Request, q: str="", city: str="", category: str="", business_t
     response.headers["Cache-Control"] = "private, no-store"
     if not request.cookies.get("nowup_visitor"):
         response.set_cookie("nowup_visitor",visitor_key,max_age=31536000,httponly=True,samesite="lax",secure=request.url.scheme=="https")
+    response.delete_cookie("nowup_store_scope"); response.delete_cookie("nowup_checkout_store")
     return response
 
 @app.get("/profissionais", response_class=HTMLResponse)
@@ -1166,7 +1170,12 @@ def native_menu(request: Request, slug: str):
     conn.execute("INSERT INTO analytics_events(professional_id,event_type,created_at) VALUES(?,?,?)",(p["id"],"menu_click",now_iso())); conn.commit()
     product_groups,delivery_zones=menu_rules89(conn,p["id"]); conn.close()
     status=shop_status(p)
-    return attach_cart_assets144(attach_food_assets(templates.TemplateResponse("menu.html", context(request, pro=p, products=products, product_options=product_options, product_groups=product_groups, delivery_zones=delivery_zones, menu_categories=menu_categories, grouped_products260=grouped_products260, subcategories261=subcategories261, shop_status=status))))
+    signed_in=current_user(request)
+    external=not (signed_in and signed_in["role"]!="customer") and (request.query_params.get("origem")=="externo" or p["plan_active"]=="cardapio")
+    response=attach_cart_assets144(attach_food_assets(templates.TemplateResponse("menu.html", context(request, pro=p, products=products, product_options=product_options, product_groups=product_groups, delivery_zones=delivery_zones, menu_categories=menu_categories, grouped_products260=grouped_products260, subcategories261=subcategories261, shop_status=status, store_scope=slug if external else ""))))
+    if external: response.set_cookie("nowup_store_scope",slug,max_age=86400,httponly=True,samesite="lax",secure=request.url.scheme=="https")
+    else: response.delete_cookie("nowup_store_scope")
+    return response
 
 def options_single158(conn, product_id, raw_options):
     if not isinstance(raw_options,list):raise HTTPException(400,"Adicionais inválidos.")
@@ -1380,7 +1389,7 @@ def order_tracking(request: Request, token: str):
     history=conn.execute("SELECT * FROM order_status_history WHERE order_id=? ORDER BY id",(order["id"],)).fetchall(); conn.close()
     viewer=current_user(request)
     clear_cart200=bool(viewer and viewer['id']==order['customer_id'] and request.cookies.get('nowup_cart_completed_token')==token)
-    response=templates.TemplateResponse("order_tracking.html",context(request,order=order,items=items,options=options,history=history,status_labels=ORDER_STATUS_LABELS,clear_cart200=clear_cart200,whatsapp_url=whatsapp_url))
+    response=templates.TemplateResponse("order_tracking.html",context(request,order=order,items=items,options=options,history=history,status_labels=ORDER_STATUS_LABELS,clear_cart200=clear_cart200,whatsapp_url=whatsapp_url,store_scope=order["slug"] if order["order_origin"]=="external" else ""))
     if clear_cart200:
         response.delete_cookie('nowup_cart_completed_token')
         response.delete_cookie('nowup_cart_completed')
@@ -1418,11 +1427,7 @@ def menu_click(request: Request, slug: str):
     # straight to the menu; everyone else is offered customer login/signup.
     destination = "/p/" + quote(slug, safe="") + "/menu"
     signed_in = current_user(request)
-    params = []
-    if request.query_params.get("origem") == "externo":
-        params.append("origem=externo")
-    if not signed_in:
-        params.append("conta=1")
+    params = ["origem=externo"] if not signed_in or signed_in["role"]=="customer" else []
     return RedirectResponse(destination + ("?" + "&".join(params) if params else ""), 303)
 
 @app.get("/p/{slug}/link")
@@ -1556,8 +1561,22 @@ def login_page(request: Request):
     if request.query_params.get('tipo') == 'admin':
         from urllib.parse import urlencode
         return RedirectResponse('/admin/super/entrar?' + urlencode({'erro': request.query_params.get('erro', '')}), 303)
-    return templates.TemplateResponse("login.html", context(request))
+    target=request.query_params.get("loja","")
+    external=request.query_params.get("origem")=="externo"
+    if not re.fullmatch(r"[a-z0-9-]{1,150}",target): target=""
+    scope=request.cookies.get("nowup_store_scope","")
+    if not re.fullmatch(r"[a-z0-9-]{1,150}",scope): scope=""
+    if target: scope=target if external else ""
+    if request.query_params.get("tipo")=="profissional": scope=""
+    response=templates.TemplateResponse("login.html", context(request, store_scope=scope))
+    if target and request.query_params.get("tipo")=="cliente":
+        response.set_cookie("nowup_checkout_store",target,max_age=86400,httponly=True,samesite="lax",secure=request.url.scheme=="https")
+        if external: response.set_cookie("nowup_store_scope",target,max_age=86400,httponly=True,samesite="lax",secure=request.url.scheme=="https")
+        else: response.delete_cookie("nowup_store_scope")
+    return response
 
+@app.get("/lojista", include_in_schema=False)
+@app.get("/lojista/entrar/", include_in_schema=False)
 @app.get("/lojista/entrar")
 def merchant_login_entry(request: Request):
     """Stable merchant entry; preserve an already authenticated merchant login."""

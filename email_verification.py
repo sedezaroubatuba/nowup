@@ -23,10 +23,10 @@ def waiting(request: Request):
     rows=conn.execute("SELECT key,value FROM site_settings").fetchall()
     conn.close()
     settings={r["key"]:r["value"] for r in rows}
-    return templates.TemplateResponse("verify_pending.html",{"request":request,"settings":settings,"user":None})
+    return templates.TemplateResponse("verify_pending.html",{"request":request,"settings":settings,"user":None,"store_scope":request.cookies.get("nowup_store_scope","") if __import__("re").fullmatch(r"[a-z0-9-]{1,150}",request.cookies.get("nowup_store_scope","")) else ""})
 
 @router.get("/verificar-email")
-def verify(token: str=""):
+def verify(request: Request, token: str=""):
     if not token:
         return RedirectResponse("/entrar?erro=verificacao",303)
     conn=db()
@@ -42,7 +42,7 @@ def verify(token: str=""):
     conn.execute("UPDATE users SET email_verified=1,verification_token='',verification_expires_at='' WHERE id=?",(u["id"],))
     # Confirmar e-mail não publica a loja. A aprovação é exclusiva do ADM.
     conn.commit(); conn.close()
-    return RedirectResponse("/entrar?verificado=1",303)
+    return RedirectResponse("/entrar?tipo=cliente&verificado=1" if u["role"]=="customer" else "/entrar?tipo=profissional&verificado=1",303)
 
 @router.post("/reenviar-verificacao")
 def resend(email: str=Form(...)):

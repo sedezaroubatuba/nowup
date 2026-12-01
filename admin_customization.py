@@ -106,7 +106,7 @@ def create_secure_session(uid: int, dest: str, admin: bool=False):
     return resp
 
 @router.post("/entrar")
-def secure_login(email: str=Form(...),password: str=Form(...),tipo: str=Form("")):
+def secure_login(request: Request,email: str=Form(...),password: str=Form(...),tipo: str=Form("")):
     normalized=email.strip().lower()
     conn=db(); u=conn.execute("SELECT * FROM users WHERE email=? AND is_active=1",(normalized,)).fetchone(); conn.close()
     suffix=f"&tipo={tipo}" if tipo in ("cliente","profissional","admin") else ""
@@ -130,6 +130,10 @@ def secure_login(email: str=Form(...),password: str=Form(...),tipo: str=Form("")
         resp=RedirectResponse("/admin/codigo",303); resp.set_cookie("nowup_admin_challenge",challenge,max_age=600,httponly=True,samesite="lax",secure=os.getenv("NOWUP_HTTPS","0")=="1"); return resp
     if u["role"]=="professional":
         return create_secure_session(u["id"],"/painel")
+    target=request.cookies.get("nowup_checkout_store","") or request.cookies.get("nowup_store_scope","")
+    if re.fullmatch(r"[a-z0-9-]{1,150}",target):
+        scope=request.cookies.get("nowup_store_scope","")==target
+        return create_secure_session(u["id"],"/p/"+target+"/menu"+("?origem=externo" if scope else ""))
     return create_secure_session(u["id"],"/")
 
 @router.get("/admin/codigo")
