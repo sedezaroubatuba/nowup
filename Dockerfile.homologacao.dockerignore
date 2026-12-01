@@ -1,0 +1,15 @@
+.git
+.github
+__pycache__
+**/__pycache__
+*.pyc
+.pytest_cache
+node_modules
+.venv
+.env
+.env.*
+*.zip
+*.pdf
+app-2.py
+data
+persist
