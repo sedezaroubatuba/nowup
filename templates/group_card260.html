@@ -44,9 +44,9 @@
         <div class="product-buy">
           <label>Qtd.<input class="product-quantity-input" type="number" min="1" max="{{item.max_quantity}}" value="1"
                             data-product-quantity inputmode="numeric" aria-label="Quantidade de {{item.name}}"
-                            {% if not item.available or not shop_status.open or (user and user.id==pro.user_id) %}disabled{% endif %}></label>
+                            {% if not item.available or not shop_status.open or store_staff_preview or (user and user.id==pro.user_id) %}disabled{% endif %}></label>
           <button class="btn primary" type="button" data-add
-                  {% if not item.available or not shop_status.open or (user and user.id==pro.user_id) %}disabled{% endif %}>
+                  {% if not item.available or not shop_status.open or store_staff_preview or (user and user.id==pro.user_id) %}disabled{% endif %}>
                   {{'Indisponível' if not item.available else ('Adicionar' if shop_status.open else 'Fechado')}}
           </button>
         </div>

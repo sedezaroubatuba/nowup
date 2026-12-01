@@ -18,8 +18,7 @@ body.nowup-login-white{background:#fff!important;background-image:none!important
 @media(max-width:600px){.nowup-login-white .formCard{padding:20px;margin:12px auto}.nowup-login-white h1{font-size:28px!important;line-height:1.2}.nowup-login-white h2{font-size:23px!important}.nowup-login-white .rolecard .tiny{font-size:13px!important}.nowup-login-white .roleicon{font-size:28px!important}}
 </style>
 <div class="container"><div class="formCard">
-<h1>Como você quer entrar?</h1>
-<p class="muted">Escolha seu tipo de acesso para deixar tudo mais claro.</p>
+{% if request.query_params.get("tipo") == "profissional" %}<h1>Painel do lojista</h1><p class="muted">Acesse a administração da sua loja.</p>{% else %}<h1>Como você quer entrar?</h1><p class="muted">Escolha seu tipo de acesso para deixar tudo mais claro.</p>{% endif %}
 {% if not request.query_params.get('tipo') %}<div class="rolegrid">
 <a class="rolecard" href="/entrar?tipo=cliente"><span class="roleicon">👤</span><b>Cliente</b><span class="muted tiny">Comprar, acompanhar pedidos e descobrir lojas.</span></a>
 <a class="rolecard" href="/entrar?tipo=profissional"><span class="roleicon">🧰</span><b>Lojista</b><span class="muted tiny">Gerenciar sua loja, produtos e pedidos.</span></a>
@@ -40,5 +39,5 @@ body.nowup-login-white{background:#fff!important;background-image:none!important
 </form>
 <p style="text-align:right;margin:10px 0 0"><a class="muted tiny" href="/recuperar-senha">Esqueci minha senha</a></p>
 <p class="muted tiny" style="margin-top:16px">Ainda não tem conta?</p>
-<div class="row" style="flex-wrap:wrap"><a class="btn soft" href="/cadastro/cliente">Criar conta de cliente</a>{% if tipo!='cliente' %}<a class="btn soft" href="/cadastro/profissional">Cadastrar minha loja</a>{% endif %}</div>
+<div class="row" style="flex-wrap:wrap">{% if tipo!='profissional' %}<a class="btn soft" href="/cadastro/cliente">Criar conta de cliente</a>{% endif %}{% if tipo!='cliente' %}<a class="btn soft" href="/cadastro/profissional">Cadastrar minha loja</a>{% endif %}</div>
 </div></div></div>{% endblock %}

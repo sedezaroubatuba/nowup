@@ -32,13 +32,18 @@ def test_shared_menu_never_displays_saved_merchant_identity(checkout, monkeypatc
     merchant = {"id": owner, "role": "professional", "name": "OWNER_PRIVATE_SESSION"}
     monkeypatch.setattr(m, "current_user", lambda request: merchant)
     redirect = client.get(f"/p/{slug}/cardapio", follow_redirects=False)
-    assert redirect.headers["location"] == f"/p/{slug}/menu?conta=1"
+    assert redirect.headers["location"] == f"/p/{slug}/menu"
     page = client.get(redirect.headers["location"])
     assert page.status_code == 200
     assert "OWNER_PRIVATE_SESSION" not in page.text
     assert "Painel profissional" not in page.text
-    assert "Criar conta de cliente" in page.text
     assert '"ownerView": true' in page.text
+    assert "Somente visualização" in page.text
+    assert 'class="nowup-customer-entry"' not in page.text
+    assert client.get("/", follow_redirects=False).headers["location"] == "/painel"
+    assert client.get("/?visualizar=1").status_code == 200
+    assert client.get("/profissionais", follow_redirects=False).headers["location"] == "/painel"
+    assert client.post(order_url, data={"customer_name":"Audit","customer_phone":"12999999999","cart_json":"[]"}, follow_redirects=False).status_code == 403
     merchant_link = client.get("/lojista/entrar", follow_redirects=False)
     assert merchant_link.headers["location"] == "/painel"
 

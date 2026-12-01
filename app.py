@@ -264,7 +264,10 @@ def context(request: Request, **kwargs):
     public_store_view = bool(re.fullmatch(r"/p/[^/]+(?:/menu)?/?", request.url.path))
     customer_auth_view = (request.url.path == "/cadastro/cliente" or
                           (request.url.path == "/entrar" and request.query_params.get("tipo") == "cliente"))
-    customer_only_view = public_store_view or customer_auth_view
+    merchant_session = bool(signed_in and signed_in["role"] == "professional")
+    merchant_preview = merchant_session and (public_store_view or request.url.path in ("/", "/profissionais"))
+    merchant_login = request.url.path == "/lojista/entrar" or (request.url.path == "/entrar" and request.query_params.get("tipo") == "profissional")
+    customer_only_view = public_store_view or customer_auth_view or merchant_preview
     storefront_user = signed_in if not customer_only_view or not signed_in or signed_in["role"] == "customer" else None
     store_staff_preview = bool(public_store_view and signed_in and signed_in["role"] != "customer")
     conn = db()
@@ -282,6 +285,8 @@ def context(request: Request, **kwargs):
         "request": request,
         "user": storefront_user,
         "store_staff_preview": store_staff_preview,
+        "merchant_preview": merchant_preview,
+        "merchant_workspace": bool((merchant_session and not merchant_preview and not customer_auth_view) or merchant_login),
         "categories": cats,
         "banners": banners,
         "business_slides": business_slides,
@@ -831,6 +836,9 @@ def select_home_stores90(conn, rows, visitor_key, visit_date):
 
 @app.get("/", response_class=HTMLResponse)
 def home(request: Request, q: str="", city: str="", category: str="", business_type: str="", open_now: str=""):
+    signed_in = current_user(request)
+    if signed_in and signed_in["role"] == "professional" and request.query_params.get("visualizar") != "1":
+        return RedirectResponse("/painel",303,headers={"Cache-Control":"private, no-store"})
     conn = db()
     settings = get_settings(conn)
     cities = active_cities(settings)
@@ -907,6 +915,9 @@ def home(request: Request, q: str="", city: str="", category: str="", business_t
 
 @app.get("/profissionais", response_class=HTMLResponse)
 def professionals(request: Request, category: str="", city: str="", neighborhood: str="", cep: str="", q: str="", business_type: str="", page: int=1):
+    signed_in = current_user(request)
+    if signed_in and signed_in["role"] == "professional" and request.query_params.get("visualizar") != "1":
+        return RedirectResponse("/painel",303,headers={"Cache-Control":"private, no-store"})
     page=max(1,min(page,10000))
     conn=db(); where=["p.blocked=0 AND p.admission_status='approved'", public_business_scope()]; params=[]; cities=active_cities(get_settings(conn)); city=city.strip() or cities[0]
     for field,val in [("p.city",city),("p.neighborhood",neighborhood),("p.cep",cep)]:
@@ -1188,6 +1199,8 @@ def cart_completion247(request: Request, request_key: str):
 @app.post("/p/{slug}/menu/pedido")
 def native_menu_order(request: Request, slug: str, customer_name: str=Form(...), customer_phone: str=Form(...), fulfillment_type: str=Form("pickup"), payment_method: str=Form("pix"), address: str=Form(""), neighborhood: str=Form(""), address_reference: str=Form(""), change_for: str=Form(""), notes: str=Form(""), cart_json: str=Form(...), save_address: Optional[str]=Form(None), order_channel: str=Form("internal"), request_key: str=Form("")):
     logged=current_user(request)
+    if logged and logged["role"] != "customer":
+        raise HTTPException(403,"Modo de visualização: somente clientes podem realizar pedidos.")
     conn=db()
     try:
         p=conn.execute("SELECT * FROM professionals WHERE slug=? AND blocked=0 AND admission_status='approved' AND plan_active IN ('cardapio','ambos') AND EXISTS(SELECT 1 FROM users owner255 WHERE owner255.id=professionals.user_id AND owner255.is_active=1)",(slug,)).fetchone()
@@ -1363,7 +1376,7 @@ def menu_click(request: Request, slug: str):
     params = []
     if request.query_params.get("origem") == "externo":
         params.append("origem=externo")
-    if not signed_in or signed_in["role"] != "customer":
+    if not signed_in:
         params.append("conta=1")
     return RedirectResponse(destination + ("?" + "&".join(params) if params else ""), 303)
 
@@ -1491,6 +1504,10 @@ def create_session_response(uid:int, dest:str, is_admin:bool=False):
 
 @app.get("/entrar", response_class=HTMLResponse)
 def login_page(request: Request):
+    if request.query_params.get("tipo") == "profissional":
+        signed_in = current_user(request)
+        if signed_in and signed_in["role"] == "professional":
+            return RedirectResponse("/painel",303,headers={"Cache-Control":"private, no-store"})
     if request.query_params.get('tipo') == 'admin':
         from urllib.parse import urlencode
         return RedirectResponse('/admin/super/entrar?' + urlencode({'erro': request.query_params.get('erro', '')}), 303)
