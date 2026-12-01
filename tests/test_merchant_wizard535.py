@@ -5,6 +5,9 @@ from test_checkout247 import checkout
 
 def test_wizard_uses_existing_catalog_and_saves_both_modes(checkout,monkeypatch):
     m,client,_,_,product,_=checkout
+    m.nowup_home210.configure(vars(m))
+    for callback in m.app.router.on_startup:
+        if callback.__name__ not in ('start','startup'):callback()
     with m.db() as c:
         store=c.execute("SELECT p.* FROM professionals p JOIN products pr ON pr.professional_id=p.id WHERE pr.id=?",(product,)).fetchone()
         merchant=dict(c.execute("SELECT * FROM users WHERE id=?",(store['user_id'],)).fetchone())
