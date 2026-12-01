@@ -1,5 +1,5 @@
 import importlib,json
-from datetime import datetime,timezone
+from datetime import datetime,timezone,timedelta
 from fastapi.testclient import TestClient
 import pytest
 
@@ -16,9 +16,13 @@ def checkout(tmp_path,monkeypatch):
     monkeypatch.setattr(cms,'DB_PATH',m.DB_PATH);monkeypatch.setattr(cms,'UPLOAD_DIR',uploads)
     m.init_db();m.nowup_push75.initialize();m.nowup_alerts112.initialize()
     with m.db() as c:
-        pro=c.execute('SELECT * FROM professionals ORDER BY id LIMIT 1').fetchone()
-        c.execute("UPDATE professionals SET plan_active='ambos',is_premium=1,offer_mode='menu',business_status='open',business_hours='',allows_pickup=1,minimum_order_cents=0,admission_status='approved' WHERE id=?",(pro['id'],))
         stamp=datetime.now(timezone.utc).isoformat()
+        current=datetime.now(m.SAO_PAULO_TZ)
+        hours=json.dumps({day:{'enabled':True,'start':(current-timedelta(hours=1)).strftime('%H:%M'),'end':(current+timedelta(hours=1)).strftime('%H:%M')} for day in m.DAYS})
+        merchant=c.execute("INSERT INTO users(role,name,email,password_hash,created_at) VALUES('professional','Loja Auditoria','merchant247@example.invalid','unused',?)",(stamp,)).lastrowid
+        merchant_id=c.execute("""INSERT INTO professionals(user_id,slug,display_name,created_at,city,plan_active,is_premium,offer_mode,business_status,business_hours,allows_pickup,minimum_order_cents,admission_status)
+            VALUES(?, 'loja-a247', 'Loja Auditoria', ?, 'Ubatuba','ambos',1,'menu','open',?,1,0,'approved')""",(merchant,stamp,hours)).lastrowid
+        pro=c.execute("SELECT * FROM professionals WHERE id=?",(merchant_id,)).fetchone()
         product=c.execute("INSERT INTO products(professional_id,name,price_cents,extras_mode,created_at,updated_at) VALUES(?,'Auditoria',300,'none',?,?)",(pro['id'],stamp,stamp)).lastrowid
         uid=c.execute("INSERT INTO users(role,name,email,password_hash,created_at) VALUES('customer','Audit','audit247@example.invalid','unused',?)",(stamp,)).lastrowid
     customer={'id':uid,'role':'customer'}

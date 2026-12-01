@@ -9,9 +9,10 @@ def test_minimum_and_order_totals_are_independent(checkout):
     with m.db() as c:
         first=c.execute("SELECT professional_id FROM products WHERE id=?",(product,)).fetchone()[0]
         c.execute("UPDATE professionals SET minimum_order_cents=600 WHERE id=?",(first,))
+        hours=c.execute("SELECT business_hours FROM professionals WHERE id=?",(first,)).fetchone()[0]
         uid=c.execute("INSERT INTO users(role,name,email,password_hash,created_at) VALUES('professional','Loja B','store534@example.invalid','unused',?)",(stamp,)).lastrowid
         second=c.execute("""INSERT INTO professionals(user_id,slug,display_name,created_at,city,plan_active,is_premium,offer_mode,business_status,business_hours,allows_pickup,minimum_order_cents,admission_status)
-            VALUES(?, 'store-b534', 'Loja B', ?, 'Ubatuba','ambos',1,'menu','open','',1,900,'approved')""",(uid,stamp)).lastrowid
+            VALUES(?, 'store-b534', 'Loja B', ?, 'Ubatuba','ambos',1,'menu','open',?,1,900,'approved')""",(uid,stamp,hours)).lastrowid
         prod_b=c.execute("INSERT INTO products(professional_id,name,price_cents,extras_mode,created_at,updated_at) VALUES(?,'Item B',450,'none',?,?)",(second,stamp,stamp)).lastrowid
     def attempt(endpoint, prod, qty, key):
         payload={**data,'cart_json':json.dumps([{'id':prod,'quantity':qty}]),'request_key':key}
