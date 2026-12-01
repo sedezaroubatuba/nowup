@@ -2132,7 +2132,7 @@ def configure_personalization153(conn, product_id, enabled, max_choices):
 
 def catalog_return328(request, fallback):
     target=request.query_params.get('return_to328','')
-    allowed={'novo-produto','produtos-loja','lanches-refeicoes322','novo-lanche322','cadastrar-combo','combos-loja','ingredientes320','adicionais'}
+    allowed={'novo-produto','produtos-loja','lanches-refeicoes322','novo-lanche322','cadastrar-combo','combos-loja','ingredientes320','adicionais','assistente-cadastro535'}
     if target in allowed or re.fullmatch(r'(?:produto|combo)-editor328-[1-9][0-9]*',target):
         fallback=fallback.split('#',1)[0]+'#'+target
     return RedirectResponse(fallback,303)

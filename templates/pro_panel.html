@@ -131,10 +131,10 @@ body.fashion-store385 :is(a[href="#lanches-refeicoes322"],a[href="#combos-loja"]
 
 
 <section class="panel menu-manager" id="cardapio">
-<div class="nu528-heading"><div><h2>Cadastro</h2><p>Produtos e Cadastro — organize os produtos, categorias, preços e promoções da sua loja.</p></div>{% if pro.is_premium and pro.offer_mode in ['menu','catalog'] %}<a class="btn primary" href="#novo-produto" data-nav198>＋ Novo produto</a>{% endif %}</div>
+<div class="nu528-heading"><div><h2>Cadastro</h2><p>Produtos e Cadastro — organize os produtos, categorias, preços e promoções da sua loja.</p></div>{% if pro.is_premium and pro.offer_mode in ['menu','catalog'] %}<a class="btn primary" href="{{'#novo-produto' if pro.business_type=='fashion' else '#assistente-cadastro535'}}" data-nav198>＋ Novo produto</a>{% endif %}</div>
 {% if pro.is_premium and pro.offer_mode in ['menu','catalog'] %}
 <label class="nu528-search"><span class="sr-only">Buscar em Cadastro</span><input type="search" placeholder="Buscar em Cadastro..." data-search528></label>
-<nav class="nu528-grid" aria-label="Gestão dos produtos" data-grid528>{% if pro.business_type!='fashion' %}<a class="nu528-card" href="#rascunhos-offline" data-nav198><span class="nu528-icon" aria-hidden="true">▤</span><span><b>Rascunhos offline</b><small>Prepare cadastros sem internet</small></span><span aria-hidden="true">›</span></a>{% endif %}
+<nav class="nu528-grid" aria-label="Gestão dos produtos" data-grid528>{% if pro.business_type!='fashion' %}<a class="nu528-card" href="#assistente-cadastro535" data-nav198><span class="nu528-icon" aria-hidden="true">＋</span><span><b>Cadastro guiado</b><small>Escolha o tipo de produto e siga as etapas</small></span><span aria-hidden="true">›</span></a>{% endif %}{% if pro.business_type!='fashion' %}<a class="nu528-card" href="#rascunhos-offline" data-nav198><span class="nu528-icon" aria-hidden="true">▤</span><span><b>Rascunhos offline</b><small>Prepare cadastros sem internet</small></span><span aria-hidden="true">›</span></a>{% endif %}
 <a class="nu528-card" href="/painel/todos-produtos" data-nav198><span class="nu528-icon" aria-hidden="true">▦</span><span><b>Produtos e Histórico</b><small>Consulte os produtos e alterações</small></span><span aria-hidden="true">›</span></a>
 <a class="nu528-card" href="#produtos-loja" data-nav198><span class="nu528-icon" aria-hidden="true">✎</span><span><b>Editar produtos</b><small>Altere preços, fotos e disponibilidade</small></span><span aria-hidden="true">›</span></a>
 <a class="nu528-card" href="#categorias-loja" data-nav198><span class="nu528-icon" aria-hidden="true">▤</span><span><b>Categorias e subcategorias</b><small>Organize os produtos por categorias</small></span><span aria-hidden="true">›</span></a>
@@ -152,6 +152,7 @@ body.fashion-store385 :is(a[href="#lanches-refeicoes322"],a[href="#combos-loja"]
 {% elif pro.offer_mode not in ['menu','catalog'] %}
 <h2>Ative seu cardápio ou catálogo</h2><p>Em Meu perfil, escolha “Cardápio com produtos” ou “Catálogo de produtos” e salve para começar a cadastrar seus itens.</p><a class="btn primary" href="#perfil">Configurar meu perfil</a>
 {% else %}
+{% if pro.business_type!='fashion' %}{% include 'merchant_wizard535.html' %}{% endif %}
 <div class="section-title">
 <div>
 <span class="kicker">Venda pelo NowUp</span>
@@ -645,7 +646,7 @@ body.fashion-store385 :is(a[href="#lanches-refeicoes322"],a[href="#combos-loja"]
 <link rel="stylesheet" href="/static/ingredient-gallery357.css?v=357"><script defer src="/static/ingredient-gallery357.js?v=363"></script>
 <link rel="stylesheet" href="/static/product-editor410.css?v=410"><script src="/static/product-editor410.js?v=456-529" defer></script><link rel="stylesheet" href="/static/product-unified456.css?v=456">
 <script src="/static/costs413.js?v=456" defer></script>
-<link rel="stylesheet" href="/static/merchant-professional528.css?v=528"><script defer src="/static/merchant-professional528.js?v=528"></script>
+<link rel="stylesheet" href="/static/merchant-wizard535.css?v=535"><script defer src="/static/merchant-wizard535.js?v=535"></script><link rel="stylesheet" href="/static/merchant-professional528.css?v=528"><script defer src="/static/merchant-professional528.js?v=528"></script>
 <link rel="stylesheet" href="/static/merchant-offline531.css?v=531"><script defer src="/static/merchant-offline531.js?v=531"></script>
 {% endblock %}
 
