@@ -106,6 +106,11 @@ def create_secure_session(uid: int, dest: str, admin: bool=False):
 
 @router.post("/entrar")
 def secure_login(request: Request, email: str=Form(...),password: str=Form(...),tipo: str=Form("")):
+    # The generic public login is customer-only; management must be explicit.
+    if not tipo:
+        tipo = "cliente"
+    if tipo not in ("cliente", "profissional", "admin", "cms"):
+        return RedirectResponse("/entrar?tipo=cliente&erro=perfil",303)
     from nowup_auth247 import check as limit247
     limit247(db,request,email)
     if len(password)>128:return RedirectResponse("/entrar?erro=1",303)
@@ -119,7 +124,7 @@ def secure_login(request: Request, email: str=Form(...),password: str=Form(...),
         return RedirectResponse(f"/entrar?erro=1{suffix}",303)
     if u["role"]!="admin" and "email_verified" in u.keys() and not u["email_verified"]:
         return RedirectResponse(f"/entrar?erro=verificacao{suffix}",303)
-    expected={"admin":"admin","profissional":"professional","cliente":"customer"}.get(tipo)
+    expected={"admin":"admin","profissional":"professional","cliente":"customer","cms":"cms"}[tipo]
     if expected and u["role"]!=expected:
         return RedirectResponse(f"/entrar?tipo={tipo}&erro=perfil",303)
     if u["role"]=="admin":
