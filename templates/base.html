@@ -248,7 +248,32 @@ html body.public-profile-area [data-native-menu] .nu83-catalog-heading .nu83-sea
 <link rel="stylesheet" href="/static/storefront187.css?v=383">
 <script id="nu230-data" type="application/json">{{ {'catalog': category_catalog230|default([]), 'choices': category_choices230|default({})}|tojson }}</script>
 <script src="/static/categories230.js?v=294" defer></script>
-<script src="/static/images258.js?v=258" defer></script><script src="/static/carousel-autoplay501.js?v=501" defer></script><script src="/static/storefront187.js?v=529" defer></script>
+<script src="/static/images258.js?v=258" defer></script><script src="/static/carousel-autoplay501.js?v=501" defer></script>{% if request is defined and (request.url.path == '/' or request.url.path.startswith('/p/')) %}
+<style id="nu-live-catalog-motion">
+@media (max-width:900px){
+ @view-transition { navigation:auto; }
+ @keyframes nuLiveOut{to{transform:translateX(var(--nu-live-out,-100%))}}
+ @keyframes nuLiveIn{from{transform:translateX(var(--nu-live-in,100%))}}
+ ::view-transition-old(root){animation:nuLiveOut 320ms cubic-bezier(.22,.61,.36,1) both}
+ ::view-transition-new(root){animation:nuLiveIn 320ms cubic-bezier(.22,.61,.36,1) both}
+ html.nu-live-motion [data-native-menu] .nu190-showcase:not([hidden]),
+ html.nu-live-motion [data-native-menu] .nu191-category-view:not([hidden]){view-transition-name:nu-live-products}
+ html.nu-live-motion [data-native-menu] .nu-menu-sticky{view-transition-name:nu-live-header}
+ html.nu-live-motion::view-transition-old(root),html.nu-live-motion::view-transition-new(root),
+ html.nu-live-motion::view-transition-old(nu-live-header),html.nu-live-motion::view-transition-new(nu-live-header){animation:none;mix-blend-mode:normal}
+ html.nu-live-motion::view-transition-old(root),html.nu-live-motion::view-transition-old(nu-live-header){opacity:0}
+ ::view-transition-old(nu-live-products){animation:nuLiveOut 320ms cubic-bezier(.22,.61,.36,1) both}
+ ::view-transition-new(nu-live-products){animation:nuLiveIn 320ms cubic-bezier(.22,.61,.36,1) both}
+ html body.public-profile-area [data-native-menu] .nu-live-tabs:is(.menu-category-nav,.nu465-subcategories){position:relative!important;background:#7132bf!important;border-radius:12px 12px 0 0!important;isolation:isolate}
+ html body.public-profile-area [data-native-menu] .nu-live-tabs:is(.menu-category-nav,.nu465-subcategories)::before{content:"";position:absolute;z-index:0;left:0;top:3px;bottom:0;width:var(--nu-live-marker-width,0px);transform:translateX(var(--nu-live-marker-left,0px));background:#fff;border-radius:10px 10px 0 0;pointer-events:none;transition:transform 320ms cubic-bezier(.22,.61,.36,1),width 320ms ease}
+ html body.public-profile-area [data-native-menu] .nu-live-tabs:is(.menu-category-nav,.nu465-subcategories)>button{position:relative!important;z-index:1;background:transparent!important;border-color:transparent!important;box-shadow:none!important;color:#fff!important}
+ html body.public-profile-area [data-native-menu] .nu-live-tabs:is(.menu-category-nav,.nu465-subcategories)>button:is(.active,[aria-pressed="true"]){color:#51248e!important}
+ html body.public-profile-area [data-native-menu] .nu-live-tabs>button .nu230-icon{color:inherit!important}
+}
+@media(prefers-reduced-motion:reduce){::view-transition-old(*),::view-transition-new(*){animation:none!important}.nu-live-tabs::before{transition:none!important}}
+</style>
+{% endif %}
+<script src="/static/storefront187.js?v=535" defer></script>
 <noscript><style>html body.nu187-store-home [data-native-menu] .menu-layout{display:block!important}</style></noscript>
 <script>setTimeout(()=>{if(document.body&&!document.body.dataset.store187Ready)document.body.classList.remove("nu187-store-home");},3000);</script>
 <link rel="stylesheet" href="/static/showcase190.css?v=197">
