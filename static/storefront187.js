@@ -62,7 +62,7 @@ if(typeof document!=='undefined')document.addEventListener('DOMContentLoaded',()
  less.type='button';less.setAttribute('aria-label','Recolher produtos e voltar aos carrosséis');
  categoryHeader.style.cssText='display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap';
  categoryTitle.style.margin='0';less.style.cssText='border:1px solid #e6dcf2;background:#f5effc;color:#7132bf;border-radius:10px;padding:10px 14px;min-height:44px;font:inherit;font-size:14px;font-weight:700;cursor:pointer';
- function collapseCategory(){const key=selectedCategory;showHome();const section=sections.get(key);if(section){section.scrollIntoView({block:'start',behavior:'auto'});section.querySelector('header button')?.focus({preventScroll:true});}}
+ function collapseCategory(){catalogMotion(()=>{const key=selectedCategory;showHome();const section=sections.get(key);if(section){section.scrollIntoView({block:'start',behavior:'auto'});section.querySelector('header button')?.focus({preventScroll:true});}},-1);}
  less.addEventListener('click',collapseCategory);
  categoryText.append(categoryTitle,categoryCount);categoryHeader.append(categoryIcon,categoryText,less);
  const categoryFooter=make('div','nu462-collapse-footer');
@@ -74,16 +74,16 @@ if(typeof document!=='undefined')document.addEventListener('DOMContentLoaded',()
  subcategoryFilters.setAttribute('aria-label','Subcategorias');
  categoryView.append(categoryHeader,categoryEmpty,categoryFooter);
  const categoryCache=new Map();
- const motionMobile=matchMedia('(max-width:900px)'),motionReduced=matchMedia('(prefers-reduced-motion: reduce)');
+ const motionReduced=matchMedia('(prefers-reduced-motion: reduce)');
  let motionActive=null,motionPending=null,motionInitialized=false;
  function catalogMotion(update,direction=1){
-  if(!motionInitialized||!body.dataset.store187Ready||!motionMobile.matches||motionReduced.matches){update();return;}
-  if(motionActive){motionPending=[update,direction];motionActive.skipTransition();return;}
+  if(!motionInitialized||!body.dataset.store187Ready||motionReduced.matches){update();return;}
+  if(motionActive){motionPending=[update,direction];return;}
   const html=document.documentElement;
   if(typeof document.startViewTransition!=='function'){
    update();
    const surface=!categoryView.hidden?categoryView:!showcase.hidden?showcase:layout;
-   surface.animate?.([{transform:'translateX('+direction*28+'%)'},{transform:'translateX(0)'}],{duration:320,easing:'cubic-bezier(.22,.61,.36,1)'});
+   surface.animate?.([{transform:'translateX('+direction*28+'%)'},{transform:'translateX(0)'}],{duration:520,easing:'cubic-bezier(.25,.65,.35,1)'});
    return;
   }
   html.classList.add('nu-live-motion');
@@ -96,11 +96,12 @@ if(typeof document!=='undefined')document.addEventListener('DOMContentLoaded',()
   });
  }
  function motionTab(bar,button){
-  if(!bar||!button||!motionMobile.matches)return;
+  if(!bar||!button)return;
   bar.classList.add('nu-live-tabs');
   if(!button.offsetWidth)return;
   bar.style.setProperty('--nu-live-marker-width',button.offsetWidth+'px');
   bar.style.setProperty('--nu-live-marker-left',button.offsetLeft+'px');
+  bar.style.setProperty('--nu-live-marker-top',(button.offsetTop+button.offsetHeight-3)+'px');
  }
  window.addEventListener('resize',()=>{motionTab(nav,nav?.querySelector('button.active'));motionTab(subcategoryFilters,subcategoryFilters.querySelector('button[aria-pressed=true]'));},{passive:true});
  function prepareSubcategories(key){
@@ -122,7 +123,7 @@ if(typeof document!=='undefined')document.addEventListener('DOMContentLoaded',()
      controls.find(control=>control.getAttribute('aria-pressed')==='true')?.setAttribute('aria-pressed','false');
      selectedSubcategory261=id;
      button.setAttribute('aria-pressed','true');
-     filterCategory();motionTab(subcategoryFilters,button);
+     filterCategory();motionTab(subcategoryFilters,button);categoryTitle.textContent=id?name:groups.get(key).name;
      // Start the newly filtered list just below the pinned shopping controls.
      const inset=Math.max(0,parseFloat(getComputedStyle(sticky).top)||0);
      const target=window.scrollY+categoryView.getBoundingClientRect().top-sticky.getBoundingClientRect().height-inset-8;
@@ -236,7 +237,7 @@ if(typeof document!=='undefined')document.addEventListener('DOMContentLoaded',()
  let swipe362=null;
  categoryView.addEventListener('touchstart',event=>{const t=event.touches[0];swipe362=event.touches.length===1&&!event.target.closest('button,a,input,textarea,select,label')?{x:t.clientX,y:t.clientY}:null;},{passive:true});
  categoryView.addEventListener('touchcancel',()=>swipe362=null,{passive:true});
- categoryView.addEventListener('touchend',event=>{const start=swipe362;swipe362=null;if(!start||!selectedCategory||search.value.trim()||document.querySelector('dialog[open]'))return;const t=event.changedTouches[0],dx=start.x-t.clientX,dy=start.y-t.clientY;if(Math.abs(dx)<60||Math.abs(dx)<Math.abs(dy)*1.5)return;const keys=[...ordered256.keys()],index=keys.indexOf(selectedCategory),next=index+(dx>0?1:-1);if(index>=0&&next>=0&&next<keys.length)showCategory(keys[next]);},{passive:true});
+ categoryView.addEventListener('touchend',event=>{const start=swipe362;swipe362=null;if(!start||!selectedCategory||search.value.trim()||document.querySelector('dialog[open]'))return;const t=event.changedTouches[0],dx=start.x-t.clientX,dy=start.y-t.clientY;if(Math.abs(dx)<60||Math.abs(dx)<Math.abs(dy)*1.5)return;const dir=dx>0?1:-1;const subs=subcategoryFilters.hidden?[]:[...subcategoryFilters.querySelectorAll('button')];const subIndex=subs.findIndex(b=>b.getAttribute('aria-pressed')==='true');if(subIndex>=0&&subs[subIndex+dir]){subs[subIndex+dir].click();return;}const keys=[...ordered256.keys()],index=keys.indexOf(selectedCategory),next=index+dir;if(index>=0&&next>=0&&next<keys.length)showCategory(keys[next],{filter:true});},{passive:true});
  root.addEventListener('keydown',event=>{const button=event.target.closest('[data-category-filter]');if(!button||!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(event.key)||(!selectedCategory&&!desktop228.matches))return;const available=buttons.filter(b=>b.isConnected&&b.dataset.categoryFilter!=='all'),index=available.indexOf(button),next=available[index+(['ArrowRight','ArrowDown'].includes(event.key)?1:-1)];if(!next)return;event.preventDefault();event.stopImmediatePropagation();showCategory(next.dataset.categoryFilter,{filter:true});next.focus({preventScroll:true});},true);
 
  buttons.filter(b=>b.dataset.categoryFilter!=='all').forEach(b=>groups.set(b.dataset.categoryFilter,{name:b.textContent.trim(),cards:[]}));
@@ -423,7 +424,7 @@ if(typeof document!=='undefined')document.addEventListener('DOMContentLoaded',()
   categoryCache.forEach((entry,k)=>entry.grid.hidden=k!==key);
   categoryView.classList.toggle('nu276-combo-view',key==='__combos256'||key==='__offers256');
   const viewName276=key==='__combos256'?'Combos':key==='__offers256'?'Promoções':group.name;
-  categoryIcon.replaceChildren(window.NowUpCategory230.create(viewName276));categoryTitle.textContent=viewName276;activeCategory.textContent=viewName276+' ×';activeCategory.setAttribute('aria-label','Limpar filtro de '+viewName276);if(!filter)search.value='';search.placeholder=key==='__combos256'?'Buscar combos':key==='__offers256'?'Buscar promoções':'Buscar em '+group.name;search.setAttribute('aria-label',search.placeholder);filterCategory();
+  categoryIcon.replaceChildren(window.NowUpCategory230.create(viewName276));categoryTitle.textContent=viewName276;activeCategory.textContent=viewName276+' ×';activeCategory.setAttribute('aria-label','Limpar filtro de '+viewName276);search.value='';search.placeholder=key==='__combos256'?'Buscar combos':key==='__offers256'?'Buscar promoções':'Buscar em '+group.name;search.setAttribute('aria-label',search.placeholder);filterCategory();
   markCategory362(key);
   if(!switching)resize();
   if(window.scrollY>0)window.scrollTo({top:0,behavior:'instant'});
@@ -445,9 +446,7 @@ if(typeof document!=='undefined')document.addEventListener('DOMContentLoaded',()
  const activeCategory=make('button','nu462-active-category');
  activeCategory.type='button';activeCategory.hidden=true;heading.after(activeCategory);
  function showAllCategories(){
-  showProducts();
-  markCategory362('all');
-  search.dispatchEvent(new Event('input',{bubbles:true}));
+  catalogMotion(()=>{showProducts();markCategory362('all');search.dispatchEvent(new Event('input',{bubbles:true}));},-1);
  }
  activeCategory.addEventListener('click',showAllCategories);
  root.addEventListener('click',event=>{
