@@ -1699,6 +1699,14 @@ def create_session_response(uid:int, dest:str, is_admin:bool=False):
     resp.set_cookie("nowup_session",token,**cookie_options)
     return resp
 
+@app.get("/lojista/entrar", include_in_schema=False)
+def merchant_entry_alias(request: Request):
+    from urllib.parse import urlencode
+    params = {"tipo": "profissional"}
+    if request.query_params.get("erro"):
+        params["erro"] = request.query_params["erro"]
+    return RedirectResponse("/entrar?" + urlencode(params), status_code=303)
+
 @app.get("/entrar", response_class=HTMLResponse)
 def login_page(request: Request):
     if request.query_params.get('tipo') == 'admin':
