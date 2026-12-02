@@ -264,12 +264,19 @@ html.nu-live-motion::view-transition-old(root),html.nu-live-motion::view-transit
 ::view-transition-group(nu-live-products){overflow:clip;animation-duration:520ms}
 ::view-transition-old(nu-live-products){animation:nuLiveOut 520ms cubic-bezier(.25,.65,.35,1) both;mix-blend-mode:normal}
 ::view-transition-new(nu-live-products){animation:nuLiveIn 520ms cubic-bezier(.25,.65,.35,1) both;mix-blend-mode:normal}
-html body.public-profile-area [data-native-menu] .nu-live-tabs:is(.menu-category-nav,.nu465-subcategories){position:relative!important;inset:auto!important;isolation:isolate}
-html body.public-profile-area [data-native-menu] .nu-live-tabs:is(.menu-category-nav,.nu465-subcategories)::before{content:"";position:absolute;z-index:3;left:0;top:var(--nu-live-marker-top,0px);width:var(--nu-live-marker-width,0px);height:3px;transform:translateX(var(--nu-live-marker-left,0px));background:#a8ee36;border-radius:3px;pointer-events:none;transition:transform 520ms cubic-bezier(.25,.65,.35,1),width 520ms ease,top 520ms ease}
-@media(prefers-reduced-motion:reduce){::view-transition-old(*),::view-transition-new(*){animation:none!important}.nu-live-tabs::before{transition:none!important}}
+html body.public-profile-area [data-native-menu] .nu-live-tabs:is(.menu-category-nav,.nu465-subcategories){touch-action:pan-y;user-select:none;-webkit-user-select:none}
+html body.public-profile-area [data-native-menu] .nu-live-tabs:is(.menu-category-nav,.nu465-subcategories)::before{content:none!important;display:none!important}
+html body.public-profile-area [data-native-menu] .nu-live-tabs:is(.menu-category-nav.nu274-categories,.nu261-pills.nu465-subcategories)>button:not(.nu462-scroll-categories){
+ background:#fff!important;color:#7132bf!important;border:1px solid #e0d2f3!important;border-radius:18px!important;box-shadow:none!important;transition:background-color 220ms ease,color 220ms ease,border-color 220ms ease;
+}
+html body.public-profile-area [data-native-menu] .nu-live-tabs:is(.menu-category-nav.nu274-categories,.nu261-pills.nu465-subcategories)>button:not(.nu462-scroll-categories):is(.active,[aria-pressed="true"]){
+ background:#7132bf!important;color:#fff!important;border-color:#7132bf!important;
+}
+html body.public-profile-area [data-native-menu] .nu-live-tabs:is(.menu-category-nav.nu274-categories,.nu261-pills.nu465-subcategories)>button .nu230-icon{color:inherit!important}
+@media(prefers-reduced-motion:reduce){::view-transition-old(*),::view-transition-new(*){animation:none!important}.nu-live-tabs>button{transition:none!important}}
 </style>
 {% endif %}
-<script src="/static/storefront187.js?v=536" defer></script>
+<script src="/static/storefront187.js?v=537" defer></script>
 <noscript><style>html body.nu187-store-home [data-native-menu] .menu-layout{display:block!important}</style></noscript>
 <script>setTimeout(()=>{if(document.body&&!document.body.dataset.store187Ready)document.body.classList.remove("nu187-store-home");},3000);</script>
 <link rel="stylesheet" href="/static/showcase190.css?v=197">
