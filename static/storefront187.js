@@ -74,33 +74,14 @@ if(typeof document!=='undefined')document.addEventListener('DOMContentLoaded',()
  subcategoryFilters.setAttribute('aria-label','Subcategorias');
  categoryView.append(categoryHeader,categoryEmpty,categoryFooter);
  const categoryCache=new Map();
- const motionReduced=matchMedia('(prefers-reduced-motion: reduce)');
- let motionActive=null,motionPending=null,motionInitialized=false;
- function catalogMotion(update,direction=1){
-  if(!motionInitialized||!body.dataset.store187Ready||motionReduced.matches){update();return;}
-  if(motionActive){motionPending=[update,direction];return;}
-  const html=document.documentElement;
-  if(typeof document.startViewTransition!=='function'){
-   update();
-   const surface=!categoryView.hidden?categoryView:!showcase.hidden?showcase:layout;
-   surface.animate?.([{transform:'translateX('+direction*28+'%)'},{transform:'translateX(0)'}],{duration:520,easing:'cubic-bezier(.25,.65,.35,1)'});
-   return;
-  }
-  html.classList.add('nu-live-motion');
-  html.style.setProperty('--nu-live-in',direction>0?'100%':'-100%');
-  html.style.setProperty('--nu-live-out',direction>0?'-100%':'100%');
-  motionActive=document.startViewTransition(update);
-  motionActive.finished.catch(()=>{}).finally(()=>{
-   motionActive=null;html.classList.remove('nu-live-motion');
-   const pending=motionPending;motionPending=null;if(pending)catalogMotion(...pending);
-  });
- }
+ // Apply category filters directly, without snapshots or queued animations.
+ function catalogMotion(update){update();}
  function motionTab(bar,button){
   if(!bar||!button)return;
   bar.classList.add('nu-live-tabs');
   if(bar!==subcategoryFilters||!button.offsetWidth)return;
   const bounds=bar.getBoundingClientRect(),item=button.getBoundingClientRect();
-  if(item.left<bounds.left+4||item.right>bounds.right-4)bar.scrollTo({left:bar.scrollLeft+item.left-bounds.left-(bounds.width-item.width)/2,behavior:motionReduced.matches?'instant':'smooth'});
+  if(item.left<bounds.left+4||item.right>bounds.right-4)bar.scrollTo({left:bar.scrollLeft+item.left-bounds.left-(bounds.width-item.width)/2,behavior:'instant'});
  }
  window.addEventListener('resize',()=>{motionTab(nav,nav?.querySelector('button.active'));motionTab(subcategoryFilters,subcategoryFilters.querySelector('button[aria-pressed=true]'));},{passive:true});
  function prepareSubcategories(key){
@@ -560,6 +541,6 @@ if(typeof document!=='undefined')document.addEventListener('DOMContentLoaded',()
    subcategory?.click();
   }
  }else showHome();
- motionInitialized=true;
+
 });
 
