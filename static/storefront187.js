@@ -182,5 +182,13 @@ document.addEventListener('DOMContentLoaded',()=>{
  intro.querySelector('[data-store-promotion187]')?.addEventListener('click',()=>showProducts());
  window.addEventListener('nowup-cart-changed',()=>cartRefreshers.forEach(fn=>fn()));
  desktop228.addEventListener('change',()=>showHome());
+ if(window.NowUpMotion268){
+   const available=originals.filter(card=>card.querySelector('[data-add]')&&!card.querySelector('[data-add]').disabled);
+   const offers=available.filter(card=>card.querySelector('.menu-product-info del'));
+   const combos=available.filter(card=>/\bcombos?\b/i.test((card.dataset.category||'')+' '+(card.dataset.name||'')));
+   const featured=make('div','nu268-store-highlights');
+   for(const [title,cards] of [['Combos da semana',combos],['Promoções da semana',offers]])if(cards.length)featured.append(window.NowUpMotion268.carousel(title,cards.slice(0,30).map(compact)));
+   if(featured.children.length)showcase.prepend(featured);
+ }
  body.dataset.store187Ready='1';if(new URLSearchParams(location.search).has('produto')||/^#produto-/.test(location.hash))showProducts();else showHome();
 });

@@ -1,5 +1,6 @@
 """V91: vitrine de alimentos; não altera dados ou categorias."""
 import hashlib
+import re
 from datetime import datetime
 from urllib.parse import quote
 from zoneinfo import ZoneInfo
@@ -70,10 +71,16 @@ def register_food_feed(app, db, get_settings, active_cities, shop_status, public
                     items.append({'id': p['id'], 'name': p['name'], 'shop': store['display_name'],
                         'price_cents': price, 'image': '/uploads/' + quote(p['image_filename'], safe=''),
                         'url': '/p/' + quote(store['slug'], safe='') + '/menu?produto=' + str(p['id']),
-                        'product_name': p['name']})
+                        'product_name': p['name'],
+                        'is_combo': bool(re.search(r'\bcombos?\b', (p['name'] or '') + ' ' + (p['category'] or ''), re.I)),
+                        'is_promotion': 0 < p['promo_price_cents'] < p['price_cents']})
                 if items: groups[store['id']] = items
             day = datetime.now(ZoneInfo('America/Sao_Paulo')).date().isoformat()
-            return JSONResponse({'day': day, 'city': city, 'items': daily_mix(groups, day)},
+            combos = {sid: [p for p in items if p['is_combo']] for sid, items in groups.items()}
+            promos = {sid: [p for p in items if p['is_promotion']] for sid, items in groups.items()}
+            return JSONResponse({'day': day, 'city': city, 'items': daily_mix(groups, day),
+                'combos': daily_mix({sid: items for sid, items in combos.items() if items}, day, 30),
+                'promotions': daily_mix({sid: items for sid, items in promos.items() if items}, day, 30)},
                 headers={'Cache-Control': 'no-store'})
         finally:
             conn.close()

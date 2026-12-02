@@ -1,0 +1,33 @@
+@view-transition { navigation:auto; }
+:root { --nu268-in:100%; --nu268-out:-100%; }
+@keyframes nu268-out { to { transform:translateX(var(--nu268-out)); } }
+@keyframes nu268-in { from { transform:translateX(var(--nu268-in)); } }
+::view-transition-old(root) { animation:nu268-out 320ms cubic-bezier(.22,.61,.36,1) both; }
+::view-transition-new(root) { animation:nu268-in 320ms cubic-bezier(.22,.61,.36,1) both; }
+.nu268-switching .nu190-showcase:not([hidden]),.nu268-switching .nu191-category-view:not([hidden]) { view-transition-name:nu268-products; }
+.nu268-switching .nu-menu-sticky { view-transition-name:nu268-header; }
+.nu268-switching::view-transition-old(root),.nu268-switching::view-transition-new(root),.nu268-switching::view-transition-old(nu268-header),.nu268-switching::view-transition-new(nu268-header) { animation:none; mix-blend-mode:normal; }
+.nu268-switching::view-transition-old(root),.nu268-switching::view-transition-old(nu268-header) { opacity:0; }
+::view-transition-old(nu268-products) { animation:nu268-out 320ms cubic-bezier(.22,.61,.36,1) both; }
+::view-transition-new(nu268-products) { animation:nu268-in 320ms cubic-bezier(.22,.61,.36,1) both; }
+html body.public-profile-area.nu187-store-home [data-native-menu] .nu268-tabs.menu-category-nav,html body.public-profile-area.nu191-category [data-native-menu] .nu268-tabs.menu-category-nav,html body.public-profile-area.nu191-category [data-native-menu] .nu261-filter-wrap:not([hidden]) .nu261-pills {
+ display:flex!important;position:relative!important;overflow-x:auto!important;flex-wrap:nowrap!important;background:#7132bf!important;border-radius:12px 12px 0 0!important;padding:4px 0 0!important;gap:4px!important;scrollbar-width:none;
+}
+html body.public-profile-area [data-native-menu] .nu268-tabs.menu-category-nav>button,html body.public-profile-area [data-native-menu] .nu268-tabs.nu261-pills>button {position:relative!important;z-index:1;flex:none!important;white-space:nowrap!important;background:transparent!important;border:0!important;box-shadow:none!important;color:#fff!important;}
+html body.public-profile-area [data-native-menu] .nu268-tabs>button[aria-pressed=true] {color:#51248e!important;}
+.nu268-tabs .nu268-marker {position:absolute;left:0;top:4px;bottom:0;background:white;border-radius:12px 12px 0 0;pointer-events:none;transition:transform .32s cubic-bezier(.22,.61,.36,1),width .32s ease;z-index:0;}
+html body.public-profile-area:not(.nu191-category) [data-native-menu] .nu-menu-sticky>.nu261-filter-wrap,html body.public-profile-area [data-native-menu] .nu261-filter-wrap[hidden],html body.public-profile-area.nu191-category [data-native-menu] .nu261-filter-trigger {display:none!important;}
+html body.public-profile-area.nu191-category [data-native-menu] .nu261-filter-wrap:not([hidden]) {display:block!important;margin:0!important;}
+.nu268-feature {margin:10px 0 16px;min-width:0;max-width:100%;}
+.nu268-feature>header {display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 8px;}
+.nu268-feature h2 {margin:0;font-size:clamp(18px,4.5vw,24px);}
+.nu268-pause {border:1px solid #e6d8f7;color:#7132bf;border-radius:8px;padding:7px 10px;background:white;cursor:pointer;}
+.nu268-pause[hidden]{display:none!important;}
+.nu268-feature-track {position:relative;display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;}
+.nu268-feature-track>article {box-sizing:border-box;flex:0 0 100%!important;min-width:0;width:100%;scroll-snap-align:start;}
+@media(min-width:901px){.nu268-feature-track>article{flex-basis:calc((100% - 30px)/4)!important;}}
+@media(prefers-reduced-motion:reduce){::view-transition-old(*),::view-transition-new(*){animation:none!important;}.nu268-marker{transition:none!important;}}
+
+html body.public-profile-area.nu233-store [data-native-menu] .nu268-tabs.menu-category-nav button .nu230-icon,html body.public-profile-area.nu232-store [data-native-menu] .nu268-tabs.menu-category-nav button .nu230-icon{color:inherit!important;}
+html body.public-profile-area.nu233-store [data-native-menu] .nu268-tabs.menu-category-nav{justify-content:flex-start!important;}
+html body.public-profile-area [data-native-menu] .nu268-tabs.menu-category-nav>button,html body.public-profile-area [data-native-menu] .nu268-tabs.nu261-pills>button{min-height:42px;}
