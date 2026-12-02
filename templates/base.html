@@ -264,8 +264,8 @@ html.nu-live-motion::view-transition-old(root),html.nu-live-motion::view-transit
 ::view-transition-group(nu-live-products){overflow:clip;animation-duration:520ms}
 ::view-transition-old(nu-live-products){animation:nuLiveOut 520ms cubic-bezier(.25,.65,.35,1) both;mix-blend-mode:normal}
 ::view-transition-new(nu-live-products){animation:nuLiveIn 520ms cubic-bezier(.25,.65,.35,1) both;mix-blend-mode:normal}
-html body.public-profile-area [data-native-menu] .nu-live-tabs:is(.menu-category-nav,.nu465-subcategories){position:relative;isolation:isolate}
-html body.public-profile-area [data-native-menu] .nu-live-tabs:is(.menu-category-nav,.nu465-subcategories)::before{content:"";position:absolute;z-index:3;left:0;top:var(--nu-live-marker-top,0px);width:var(--nu-live-marker-width,0px);height:3px;transform:translateX(var(--nu-live-marker-left,0px));background:#7132bf;border-radius:3px;pointer-events:none;transition:transform 520ms cubic-bezier(.25,.65,.35,1),width 520ms ease,top 520ms ease}
+html body.public-profile-area [data-native-menu] .nu-live-tabs:is(.menu-category-nav,.nu465-subcategories){position:relative!important;inset:auto!important;isolation:isolate}
+html body.public-profile-area [data-native-menu] .nu-live-tabs:is(.menu-category-nav,.nu465-subcategories)::before{content:"";position:absolute;z-index:3;left:0;top:var(--nu-live-marker-top,0px);width:var(--nu-live-marker-width,0px);height:3px;transform:translateX(var(--nu-live-marker-left,0px));background:#a8ee36;border-radius:3px;pointer-events:none;transition:transform 520ms cubic-bezier(.25,.65,.35,1),width 520ms ease,top 520ms ease}
 @media(prefers-reduced-motion:reduce){::view-transition-old(*),::view-transition-new(*){animation:none!important}.nu-live-tabs::before{transition:none!important}}
 </style>
 {% endif %}
