@@ -75,9 +75,9 @@ if(typeof document!=='undefined')document.addEventListener('DOMContentLoaded',()
  categoryView.append(categoryHeader,categoryEmpty,categoryFooter);
  const categoryCache=new Map();
  const motionMobile=matchMedia('(max-width:900px)'),motionReduced=matchMedia('(prefers-reduced-motion: reduce)');
- let motionActive=null,motionPending=null;
+ let motionActive=null,motionPending=null,motionInitialized=false;
  function catalogMotion(update,direction=1){
-  if(!body.dataset.store187Ready||!motionMobile.matches||motionReduced.matches){update();return;}
+  if(!motionInitialized||!body.dataset.store187Ready||!motionMobile.matches||motionReduced.matches){update();return;}
   if(motionActive){motionPending=[update,direction];motionActive.skipTransition();return;}
   const html=document.documentElement;
   if(typeof document.startViewTransition!=='function'){
@@ -505,5 +505,6 @@ if(typeof document!=='undefined')document.addEventListener('DOMContentLoaded',()
    subcategory?.click();
   }
  }else showHome();
+ motionInitialized=true;
 });
 
