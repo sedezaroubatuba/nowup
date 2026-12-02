@@ -161,7 +161,7 @@
       buttons.forEach((b,i)=>b.setAttribute('aria-current',String(i===index)));
     };
     track.addEventListener('scroll',update,{passive:true});update();
-    if(size===1&&track.matches('.nu494-hero-track')){
+    if(size===1&&track.matches('.nu494-hero-track,.nu496-mini-banner-track')){
       window.NowUpAutoSlide501?.attach({track,controls:track,advance:()=>{
         const children=[...track.children],max=Math.max(0,track.scrollWidth-track.clientWidth);
         const left=i=>Math.min(max,Math.max(0,children[i].offsetLeft-children[0].offsetLeft));
