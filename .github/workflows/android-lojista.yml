@@ -1,0 +1,32 @@
+name: APK NowUp Lojista (teste)
+on:
+  pull_request:
+    paths:
+      - 'android-lojista/**'
+      - '.github/workflows/android-lojista.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Preparar Android SDK
+        run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
+      - name: Compilar APK de teste
+        working-directory: android-lojista
+        run: gradle --no-daemon assembleDebug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nowup-lojista-apk-teste
+          path: android-lojista/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
