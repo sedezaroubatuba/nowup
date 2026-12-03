@@ -49,6 +49,46 @@ body.professional-area .pro-dashboard .v60-top .merchant-profile-link{white-spac
 <section id="inicio" class="nu198-home" aria-label="Início do painel">
 <h1 class="nu198-title">Painel da loja</h1><p class="nu198-subtitle">O que vamos fazer agora?</p>
 <a class="nu221-store-link" href="/p/{{pro.slug}}" rel="noopener">↗ Ver minha loja</a><p class="nu221-store-hint">Veja como o cliente vê sua loja, sem fazer pedidos.</p><a class="btn soft" href="/?visualizar=1">Visualizar vitrine e outras lojas</a>
+{% if pro.plan_active in ('cardapio','ambos') and pro.offer_mode in ('menu','catalog') %}
+<div class="panel" data-nowup-share-menu data-menu-path="/p/{{pro.slug|urlencode}}/menu?origem=externo" style="margin:12px 0">
+<h2 style="font-size:16px;margin:0 0 8px">Compartilhar meu cardápio</h2>
+<p class="muted">Envie o link exclusivo da sua loja. O cliente não precisa instalar o aplicativo.</p>
+<div style="display:flex;flex-wrap:wrap;gap:8px">
+<button type="button" class="btn" data-share-menu>Compartilhar cardápio</button>
+<a class="btn soft" data-share-whatsapp rel="noopener" target="_blank">WhatsApp</a>
+<button type="button" class="btn soft" data-copy-menu>Copiar link</button>
+</div>
+<label for="nowup-public-menu-link" class="muted tiny">Link público</label>
+<input id="nowup-public-menu-link" class="input" type="url" readonly style="width:100%;margin-top:4px" aria-label="Link público do cardápio">
+<p class="muted tiny" data-share-status role="status" aria-live="polite"></p>
+</div>
+<script>
+(function(){
+ const root=document.querySelector('[data-nowup-share-menu]');
+ if(!root)return;
+ const input=root.querySelector('input'), status=root.querySelector('[data-share-status]');
+ const url=new URL(root.dataset.menuPath,window.location.origin).href;
+ input.value=url;
+ root.querySelector('[data-share-whatsapp]').href='https://wa.me/?text='+encodeURIComponent('Confira nosso cardápio: '+url);
+ function selectLink(){input.focus();input.select();input.setSelectionRange(0,input.value.length);}
+ input.addEventListener('click',selectLink);
+ async function copyLink(){
+   try{if(navigator.clipboard && navigator.clipboard.writeText){await navigator.clipboard.writeText(url);status.textContent='Link copiado!';return;}}catch(e){}
+   selectLink();
+   try{if(document.execCommand('copy')){status.textContent='Link copiado!';return;}}catch(e){}
+   status.textContent='Link selecionado. Toque e segure para copiar.';
+ }
+ root.querySelector('[data-copy-menu]').addEventListener('click',copyLink);
+ root.querySelector('[data-share-menu]').addEventListener('click',async function(){
+   if(typeof navigator.share==='function'){
+     try{await navigator.share({title:'Cardápio NowUp',text:'Confira nosso cardápio:',url:url});return;}catch(e){if(e && e.name==='AbortError')return;}
+   }
+   await copyLink();
+   status.textContent+=' Você também pode usar o botão WhatsApp.';
+ });
+})();
+</script>
+{% endif %}
 <nav class="nu198-grid" aria-label="Acessos principais da loja">
 <a class="nu198-tile" href="#pedidos-ativos" data-nav198><span aria-hidden="true">▤</span>Pedidos</a>
 <a class="nu198-tile" href="#produtos-loja" data-nav198><span aria-hidden="true">▦</span>Produtos</a>
