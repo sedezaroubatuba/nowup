@@ -92,20 +92,27 @@ def verify_password(password: str, stored: str):
     except Exception:
         return False
 
-def create_secure_session(uid: int, dest: str, admin: bool=False):
+def create_secure_session(uid: int, dest: str, admin: bool=False, remember: bool=True):
     token=secrets.token_urlsafe(32)
-    ttl=timedelta(minutes=30) if admin else timedelta(days=30)
+    ttl=timedelta(minutes=30) if admin else (timedelta(days=30) if remember else timedelta(hours=12))
     expires=(datetime.now(timezone.utc)+ttl).isoformat()
-    conn=db(); conn.execute("INSERT INTO sessions(token,user_id,expires_at) VALUES(?,?,?)",(token,uid,expires)); conn.commit(); conn.close()
+    conn=db()
+    if admin:
+        conn.execute("INSERT INTO sessions(token,user_id,expires_at) VALUES(?,?,?)",(token,uid,expires))
+    else:
+        absolute=(datetime.now(timezone.utc)+timedelta(days=90)).isoformat() if remember else expires
+        conn.execute("INSERT INTO sessions(token,user_id,expires_at,absolute_expires_at238) VALUES(?,?,?,?)",(token,uid,expires,absolute))
+    conn.commit(); conn.close()
     resp=RedirectResponse(dest,303)
     kwargs={"httponly":True,"samesite":"lax","secure":os.getenv("NOWUP_HTTPS","0")=="1"}
-    if not admin:
+    if not admin and remember:
         kwargs["max_age"]=int(ttl.total_seconds())
     resp.set_cookie("nowup_session",token,**kwargs)
     return resp
 
 @router.post("/entrar")
-def secure_login(request: Request, email: str=Form(...),password: str=Form(...),tipo: str=Form("")):
+def secure_login(request: Request, email: str=Form(...),password: str=Form(...),tipo: str=Form(""),remember_access: str=Form(""),remember_choice: str=Form("")):
+    remember = remember_access == "1" or remember_choice != "1"
     # The generic public login is customer-only; management must be explicit.
     if not tipo:
         tipo = "cliente"
@@ -149,10 +156,10 @@ def secure_login(request: Request, email: str=Form(...),password: str=Form(...),
                 owned=conn.execute('SELECT o.id FROM orders o JOIN professionals p ON p.id=o.professional_id WHERE o.tracking_token=? AND p.user_id=?',(order_token,u['id'])).fetchone()
                 if owned:dest='/pedido/'+order_token
             finally:conn.close()
-        response=create_secure_session(u["id"],dest)
+        response=create_secure_session(u["id"],dest,remember=remember)
         response.delete_cookie('nowup_merchant_order398',path='/')
         return response
-    return create_secure_session(u["id"],"/")
+    return create_secure_session(u["id"],"/",remember=remember)
 
 @router.get("/admin/codigo")
 def admin_code_page(request: Request):
