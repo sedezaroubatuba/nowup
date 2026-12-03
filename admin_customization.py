@@ -93,20 +93,27 @@ def verify_password(password: str, stored: str):
     except Exception:
         return False
 
-def create_secure_session(uid: int, dest: str, admin: bool=False):
+def create_secure_session(uid: int, dest: str, admin: bool=False, remember: bool=True):
     token=secrets.token_urlsafe(32)
-    ttl=timedelta(minutes=30) if admin else timedelta(days=30)
+    ttl=timedelta(minutes=30) if admin else (timedelta(days=30) if remember else timedelta(hours=12))
     expires=(datetime.now(timezone.utc)+ttl).isoformat()
-    conn=db(); conn.execute("INSERT INTO sessions(token,user_id,expires_at) VALUES(?,?,?)",(token,uid,expires)); conn.commit(); conn.close()
+    conn=db()
+    if admin:
+        conn.execute("INSERT INTO sessions(token,user_id,expires_at) VALUES(?,?,?)",(token,uid,expires))
+    else:
+        absolute=(datetime.now(timezone.utc)+timedelta(days=90)).isoformat() if remember else expires
+        conn.execute("INSERT INTO sessions(token,user_id,expires_at,absolute_expires_at238) VALUES(?,?,?,?)",(token,uid,expires,absolute))
+    conn.commit(); conn.close()
     resp=RedirectResponse(dest,303)
     kwargs={"httponly":True,"samesite":"lax","secure":os.getenv("NOWUP_HTTPS","0")=="1"}
-    if not admin:
+    if not admin and remember:
         kwargs["max_age"]=int(ttl.total_seconds())
     resp.set_cookie("nowup_session",token,**kwargs)
     return resp
 
 @router.post("/entrar")
-def secure_login(request: Request,email: str=Form(...),password: str=Form(...),tipo: str=Form("")):
+def secure_login(request: Request,email: str=Form(...),password: str=Form(...),tipo: str=Form(""),remember_access: str=Form(""),remember_choice: str=Form("")):
+    remember = remember_access == "1" or remember_choice != "1"
     normalized=email.strip().lower()
     conn=db(); u=conn.execute("SELECT * FROM users WHERE email=? AND is_active=1",(normalized,)).fetchone(); conn.close()
     suffix=f"&tipo={tipo}" if tipo in ("cliente","profissional","admin") else ""
@@ -129,12 +136,12 @@ def secure_login(request: Request,email: str=Form(...),password: str=Form(...),t
             conn=db(); conn.execute("DELETE FROM admin_login_codes WHERE challenge=?",(challenge,)); conn.commit(); conn.close(); return RedirectResponse("/entrar?tipo=admin&erro=2fa",303)
         resp=RedirectResponse("/admin/codigo",303); resp.set_cookie("nowup_admin_challenge",challenge,max_age=600,httponly=True,samesite="lax",secure=os.getenv("NOWUP_HTTPS","0")=="1"); return resp
     if u["role"]=="professional":
-        return create_secure_session(u["id"],"/painel")
+        return create_secure_session(u["id"],"/painel",remember=remember)
     target=request.cookies.get("nowup_checkout_store","") or request.cookies.get("nowup_store_scope","")
     if re.fullmatch(r"[a-z0-9-]{1,150}",target):
         scope=request.cookies.get("nowup_store_scope","")==target
-        return create_secure_session(u["id"],"/p/"+target+"/menu"+("?origem=externo" if scope else ""))
-    return create_secure_session(u["id"],"/")
+        return create_secure_session(u["id"],"/p/"+target+"/menu"+("?origem=externo" if scope else ""),remember=remember)
+    return create_secure_session(u["id"],"/",remember=remember)
 
 @router.get("/admin/codigo")
 def admin_code_page(request: Request):
