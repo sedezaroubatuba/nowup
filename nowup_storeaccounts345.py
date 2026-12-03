@@ -38,7 +38,7 @@ def identity(g,request):
     return (request.cookies.get(cookie_name(p)),p['id'],cookie_name(p),cookie_path(p).rstrip('/')) if p else (request.cookies.get('nowup_session'),0,'nowup_session','/')
 
 
-def session_response(g,request,p,uid):
+def session_response(g,request,p,uid,remember=True):
     # Use the common opaque-session lifetime, then bind the record before any
     # cookie is sent. A store token is never valid in the marketplace.
     response=g['create_session_response'](uid,presentation(p)['menu'])
@@ -46,9 +46,15 @@ def session_response(g,request,p,uid):
     cookies=SimpleCookie();cookies.load(response.headers['set-cookie'])
     token=cookies['nowup_session'].value
     with g['db']() as c:
-        c.execute('UPDATE sessions SET store_id345=? WHERE token=?',(p['id'],token));c.commit()
+        if remember:
+            c.execute('UPDATE sessions SET store_id345=? WHERE token=?',(p['id'],token))
+        else:
+            from datetime import datetime, timezone, timedelta
+            expires=(datetime.now(timezone.utc)+timedelta(hours=12)).isoformat()
+            c.execute('UPDATE sessions SET store_id345=?,expires_at=?,absolute_expires_at238=? WHERE token=?',(p['id'],expires,expires,token))
+        c.commit()
     response.raw_headers[:]=[(k,v) for k,v in response.raw_headers if k.lower()!=b'set-cookie']
-    response.set_cookie(cookie_name(p),token,max_age=g['SESSION_DAYS']*86400,httponly=True,
+    response.set_cookie(cookie_name(p),token,max_age=g['SESSION_DAYS']*86400 if remember else None,httponly=True,
         secure=request.url.scheme=='https' or g['os'].getenv('NOWUP_HTTPS')=='1',samesite='lax',path=cookie_path(p).rstrip('/'))
     pending=request.cookies.get('nowup_customer_order426','')
     if pending and len(pending)<=120:
@@ -96,7 +102,8 @@ def install(g):
         return response
 
     @app.post('/p/{slug}/entrar')
-    def login(request:Request,slug:str,email:str=Form(...),password:str=Form(...)):
+    def login(request:Request,slug:str,email:str=Form(...),password:str=Form(...),remember_access:str=Form(""),remember_choice:str=Form("")):
+        remember = remember_access == "1" or remember_choice != "1"
         p=store(g,slug)
         from nowup_auth247 import check
         check(g['db'],request,str(p['id'])+':'+email)
@@ -104,7 +111,7 @@ def install(g):
         error='1'
         from nowup_auth247 import password_matches404
         if password_matches404(password,u['password_hash'] if u else None,g['verify_password']):
-            if u['email_verified']: return session_response(g,request,p,u['id'])
+            if u['email_verified']: return session_response(g,request,p,u['id'],remember=remember)
             error='verificacao'
         return RedirectResponse(cookie_path(p)+'entrar?erro='+error,303)
 
