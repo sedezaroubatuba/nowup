@@ -1,5 +1,8 @@
 name: APK NowUp Lojista (teste)
 on:
+  push:
+    branches: ['feature/android-cardapio-apk']
+    paths: ['android-lojista/**', '.github/workflows/android-lojista.yml']
   pull_request:
     paths:
       - 'android-lojista/**'

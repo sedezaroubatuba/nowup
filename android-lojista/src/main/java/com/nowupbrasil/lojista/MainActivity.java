@@ -125,14 +125,14 @@ public class MainActivity extends Activity {
     }
     private void shareMenu() {
         if (!trusted(Uri.parse(web.getUrl())) || !"/painel".equals(Uri.parse(web.getUrl()).getPath())) return;
-        String js = "(function(){var e=document.querySelector('[data-nowup-share-menu]');if(e&&e.dataset.menuPath)return new URL(e.dataset.menuPath,location.origin).href;var a=document.querySelector('a[href*=\\\"/menu?origem=externo\\\"],a[href*=\\\"/cardapio?origem=externo\\\"]');return a?a.href:null;})()";
+        String js = "(function(){var e=document.querySelector('[data-share-menu539],[data-share-cardapio432]');if(e&&e.dataset.profileUrl)return new URL(e.dataset.profileUrl,location.origin).href;var a=document.querySelector('a[href$=\"/cardapio\"],a[href*=\"/menu?origem=externo\"]');return a?a.href:null;})()";
         web.evaluateJavascript(js, value -> {
             try {
                 Object parsed = new JSONTokener(value).nextValue();
                 if (!(parsed instanceof String)) throw new Exception();
                 Uri link = Uri.parse((String) parsed);
                 if (!trusted(link) || link.getPath() == null || !link.getPath().matches("/p/[a-zA-Z0-9-]+/(menu|cardapio)")) throw new Exception();
-                String publicLink = BASE + link.getPath().replaceFirst("/cardapio$", "/menu") + "?origem=externo";
+                String publicLink = BASE + link.getPath().replaceFirst("/menu$", "/cardapio");
                 Intent intent = new Intent(Intent.ACTION_SEND);
                 intent.setType("text/plain");
                 intent.putExtra(Intent.EXTRA_TEXT,publicLink);
