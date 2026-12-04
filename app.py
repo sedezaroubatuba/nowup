@@ -304,6 +304,14 @@ def current_user(request: Request):
             preview=session_user(conn,request.cookies.get('nowup_session'))
             if preview and preview['role'] in ('admin','professional'):row=preview
     finally:conn.close()
+    # Public marketplace and customer entry must not inherit a merchant/admin
+    # interface simply because the browser has a management session.
+    path = request.url.path
+    public_customer = (path in ('/', '/app', '/lojas', '/cliente', '/cadastro/cliente')
+        or path.startswith('/cliente/')
+        or (path == '/entrar' and request.query_params.get('tipo') not in ('profissional', 'admin', 'cms')))
+    if public_customer and row and row['role'] != 'customer':
+        row = None
     request.state.user238 = dict(row) if row else None
     return request.state.user238
 
