@@ -7,10 +7,12 @@
   const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   const embedded = /FBAN|FBAV|Instagram|; wv\)/i.test(navigator.userAgent);
   const mobile = /Android|iPhone|iPad|iPod/.test(navigator.userAgent) || isIOS;
-  const dismissed = () => { try { return sessionStorage.getItem('nowup-install-dismissed184') === '1'; } catch (_) { return false; } };
+  const merchant = document.querySelector('link[rel="manifest"]')?.href.includes('nowup-lojista.webmanifest');
+  const dismissKey = 'nowup-install-dismissed543-' + (merchant ? 'merchant' : 'customer');
+  const dismissed = () => { try { return sessionStorage.getItem(dismissKey) === '1'; } catch (_) { return false; } };
   function refresh() {
     const bar = document.getElementById('nowup-install-bar');
-    if (bar) bar.hidden = standalone() || dismissed() || !(mobile || installPrompt) || !(location.pathname === '/' || location.pathname === '/entrar' || location.pathname === '/cliente');
+    if (bar) bar.hidden = standalone() || dismissed() || !(mobile || installPrompt) || !(location.pathname === '/' || location.pathname === '/entrar' || location.pathname === '/cliente' || location.pathname === '/painel' || location.pathname === '/lojista/entrar');
     document.querySelectorAll('[data-nowup-install]').forEach(button => { button.hidden = standalone(); });
   }
   window.addEventListener('beforeinstallprompt', event => { event.preventDefault(); installPrompt = event; refresh(); });
@@ -31,14 +33,12 @@
     text.textContent = embedded ? 'Abra este endereço no Chrome (Android) ou Safari (iPhone), usando o menu do navegador deste aplicativo. Depois procure Instalar aplicativo ou Adicionar à Tela de Início.' : isIOS ? 'No iPhone ou iPad, abra o menu Compartilhar e escolha Adicionar à Tela de Início. Se a opção não aparecer, abra este site no Safari.' : 'Abra o menu do navegador (⋮) e procure Instalar aplicativo ou Adicionar à tela inicial. Se a opção não aparecer, abra o site no Chrome ou aguarde o carregamento e tente novamente.';
     if (typeof dialog.showModal === 'function') { if (!dialog.open) dialog.showModal(); } else alert(text.textContent);
   }
-  document.getElementById('nowup-install-dismiss')?.addEventListener('click', () => { try { sessionStorage.setItem('nowup-install-dismissed184', '1'); } catch (_) {} const bar = document.getElementById('nowup-install-bar'); if (bar) bar.hidden = true; });
+  document.getElementById('nowup-install-dismiss')?.addEventListener('click', () => { try { sessionStorage.setItem(dismissKey, '1'); } catch (_) {} const bar = document.getElementById('nowup-install-bar'); if (bar) bar.hidden = true; });
   if (standalone() || new URLSearchParams(location.search).get('pwa') === '1') document.documentElement.classList.add('nowup-installed');
   refresh();
   if (window.isSecureContext && 'serviceWorker' in navigator) {
     navigator.serviceWorker.register('/nowup-push-sw.js', {scope: '/', updateViaCache: 'none'}).then(registration => {
-      // Ask for updates without reloading an active cart or form.
-      registration.update().catch(() => {});
-      document.addEventListener('visibilitychange', () => { if (!document.hidden) registration.update().catch(() => {}); });
+      // Registration handles update checks; do not fetch again on each tab switch.
     }).catch(() => { /* Website remains available when installation is unsupported. */ });
   }
 })();
