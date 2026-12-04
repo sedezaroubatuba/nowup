@@ -31,3 +31,17 @@ html body.public-profile-area.nu191-category [data-native-menu] .nu261-filter-wr
 html body.public-profile-area.nu233-store [data-native-menu] .nu268-tabs.menu-category-nav button .nu230-icon,html body.public-profile-area.nu232-store [data-native-menu] .nu268-tabs.menu-category-nav button .nu230-icon{color:inherit!important;}
 html body.public-profile-area.nu233-store [data-native-menu] .nu268-tabs.menu-category-nav{justify-content:flex-start!important;}
 html body.public-profile-area [data-native-menu] .nu268-tabs.menu-category-nav>button,html body.public-profile-area [data-native-menu] .nu268-tabs.nu261-pills>button{min-height:42px;}
+
+/* V269: only product artwork and price move inside the existing offer carousel. */
+.nu268-feature-track>article{position:relative;overflow:hidden;isolation:isolate;}
+.nu268-feature-track>article>img{transform-origin:center; }
+.nu268-feature-track>article .nu269-shine{position:absolute;grid-area:1/1/2/2;inset:0;margin:auto;width:100%;height:84px;max-height:100%;border-radius:6px;pointer-events:none;z-index:1;opacity:0;background:linear-gradient(115deg,transparent 30%,rgba(255,255,255,.64) 49%,transparent 66%);background-size:240% 100%;background-position:100% 0;}
+.nu268-feature-track>article.nu217-product .nu269-shine{height:85px;}
+@media(min-width:800px){.nu268-feature-track>article.nu190-card .nu269-shine{height:100px;}}
+.nu268-feature:not([data-nu269-paused]) .nu269-visible:not(.nu201-selected)>img{animation:nu269-product 2s ease-in-out infinite;}
+.nu268-feature:not([data-nu269-paused]) .nu269-visible:not(.nu201-selected) .nu269-shine{animation:nu269-shine 2s ease-in-out infinite;}
+.nu268-feature:not([data-nu269-paused]) .nu269-visible:not(.nu201-selected)>div>strong{transform-origin:left center;animation:nu269-price 2s ease-in-out infinite;}
+@keyframes nu269-product{0%,100%{transform:scale(1);filter:none}42%{transform:scale(1.08);filter:brightness(1.08)}75%{transform:scale(1.025);filter:none}}
+@keyframes nu269-price{0%,100%{transform:scale(1)}45%{transform:scale(1.045)}}
+@keyframes nu269-shine{0%,14%{opacity:0;background-position:100% 0}28%{opacity:.8}65%,100%{opacity:0;background-position:0% 0}}
+@media(prefers-reduced-motion:reduce){.nu268-feature-track>article>img,.nu268-feature-track>article>div>strong,.nu268-feature-track>article .nu269-shine{animation:none!important;}}
