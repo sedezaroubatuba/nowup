@@ -25,11 +25,15 @@
    const pause=document.createElement('button');pause.type='button';pause.className='nu268-pause';
    header.append(heading,pause);const track=document.createElement('div');track.className='nu268-feature-track';track.tabIndex=0;track.setAttribute('aria-label',title+'; deslize para ver mais');track.append(...cards);section.append(header,track);
    let paused=reduce.matches,visible=false,touch=false,timer=0;
-   function move(){if(!section.isConnected){clearInterval(timer);observer?.disconnect();return;}if(!visible||!mobile.matches||reduce.matches||paused||touch||document.hidden||section.contains(document.activeElement))return;const next=cards.find(card=>card.offsetLeft>track.scrollLeft+3);track.scrollTo({left:next?next.offsetLeft:0,behavior:'smooth'});}
-   function update(){pause.hidden=cards.length<2||!mobile.matches;pause.textContent=paused?'Reproduzir':'Pausar';pause.setAttribute('aria-label',(paused?'Reproduzir ':'Pausar ')+title);}
-   pause.onclick=()=>{paused=!paused;update();pause.blur();};track.addEventListener('touchstart',()=>touch=true,{passive:true});for(const evt of ['touchend','touchcancel'])track.addEventListener(evt,()=>touch=false,{passive:true});
-   const observer=typeof IntersectionObserver==='function'?new IntersectionObserver(entries=>{visible=entries[0].isIntersecting;}):null;if(observer)observer.observe(section);else visible=true;
-   if(cards.length>1)timer=setInterval(move,2000);update();mobile.addEventListener('change',update);return section;
+   const syncMotion=()=>section.toggleAttribute('data-nu269-paused',paused||!visible||touch||document.hidden||reduce.matches);
+   const cardObserver=typeof IntersectionObserver==='function'?new IntersectionObserver(entries=>{for(const entry of entries)entry.target.classList.toggle('nu269-visible',entry.isIntersecting&&entry.intersectionRatio>=.55);},{root:track,threshold:[0,.55]}):null;
+   for(const card of cards){if(card.querySelector(':scope > img')){const shine=document.createElement('span');shine.className='nu269-shine';shine.setAttribute('aria-hidden','true');card.append(shine);}if(cardObserver)cardObserver.observe(card);else card.classList.add('nu269-visible');}
+   syncMotion();
+   function move(){if(!section.isConnected){clearInterval(timer);observer?.disconnect();cardObserver?.disconnect();return;}if(cards.length<2||!visible||!mobile.matches||reduce.matches||paused||touch||document.hidden||section.contains(document.activeElement))return;const next=cards.find(card=>card.offsetLeft>track.scrollLeft+3);track.scrollTo({left:next?next.offsetLeft:0,behavior:'smooth'});}
+   function update(){syncMotion();pause.hidden=cards.length<2||!mobile.matches;pause.textContent=paused?'Reproduzir':'Pausar';pause.setAttribute('aria-label',(paused?'Reproduzir ':'Pausar ')+title);}
+   pause.onclick=()=>{paused=!paused;update();pause.blur();};track.addEventListener('touchstart',()=>{touch=true;syncMotion();},{passive:true});for(const evt of ['touchend','touchcancel'])track.addEventListener(evt,()=>{touch=false;syncMotion();},{passive:true});
+   const observer=typeof IntersectionObserver==='function'?new IntersectionObserver(entries=>{visible=entries[0].isIntersecting;syncMotion();}):null;if(observer)observer.observe(section);else {visible=true;syncMotion();}
+   timer=setInterval(()=>{syncMotion();move();},2000);update();mobile.addEventListener('change',update);return section;
  }
  window.NowUpMotion268={carousel};
  function init(){
