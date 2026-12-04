@@ -267,6 +267,34 @@ html body.public-profile-area [data-native-menu] .nu-live-tabs:is(.menu-category
 @media(prefers-reduced-motion:reduce){::view-transition-old(*),::view-transition-new(*){animation:none!important}.nu-live-tabs>button{transition:none!important}}
 </style>
 {% endif %}
+{% if request is defined and (request.url.path == '/' or request.url.path.startswith('/p/')) %}
+<style id="nu-live-offer-shine">
+.nu-live-offer-card{position:relative;overflow:hidden;isolation:isolate}
+.nu-live-offer-card .nu-live-offer-glint{position:absolute;z-index:1;pointer-events:none;overflow:hidden;opacity:0;border-radius:6px;background:linear-gradient(115deg,transparent 32%,rgba(255,255,255,.7) 49%,transparent 66%);background-size:240% 100%;background-position:100% 0}
+.nu-live-offer-card.nu-live-offer-visible:not(.nu201-selected):not(:focus-within) .nu-live-offer-image{animation:nu-live-offer-grow 2s ease-in-out infinite;transform-origin:center}
+.nu-live-offer-card.nu-live-offer-visible:not(.nu201-selected):not(:focus-within) .nu-live-offer-price{animation:nu-live-offer-price 2s ease-in-out infinite;transform-origin:center}
+.nu-live-offer-card.nu-live-offer-visible:not(.nu201-selected):not(:focus-within) .nu-live-offer-glint{animation:nu-live-offer-glint 2s ease-in-out infinite}
+@keyframes nu-live-offer-grow{0%,100%{scale:1}42%{scale:1.08}75%{scale:1.02}}
+@keyframes nu-live-offer-price{0%,100%{scale:1}45%{scale:1.045}}
+@keyframes nu-live-offer-glint{0%,14%{opacity:0;background-position:100% 0}28%{opacity:.85}65%,100%{opacity:0;background-position:0 0}}
+@media(prefers-reduced-motion:reduce){.nu-live-offer-card .nu-live-offer-image,.nu-live-offer-card .nu-live-offer-price,.nu-live-offer-card .nu-live-offer-glint{animation:none!important}}
+html.nu-live-offer-hidden .nu-live-offer-card .nu-live-offer-image,html.nu-live-offer-hidden .nu-live-offer-card .nu-live-offer-price,html.nu-live-offer-hidden .nu-live-offer-card .nu-live-offer-glint{animation-play-state:paused!important}
+</style><script>(()=>{
+'use strict';
+const selector='.nu494-hero-track .nu512-promo,.nu496-mini-banner-track .nu512-combo,.nu190-showcase :is(.nu275-combo-section,.nu290-offers-section) .nu190-card';
+const watched=new Map();
+const reduced=matchMedia('(prefers-reduced-motion: reduce)');
+function position(card){const item=watched.get(card);if(!item||!item.image||!item.glint)return;const a=card.getBoundingClientRect(),b=item.image.getBoundingClientRect();if(!a.width||!b.width)return;const width=item.image.offsetWidth||b.width,height=item.image.offsetHeight||b.height;Object.assign(item.glint.style,{left:(b.left-a.left+(b.width-width)/2-card.clientLeft)+'px',top:(b.top-a.top+(b.height-height)/2-card.clientTop)+'px',width:width+'px',height:height+'px'});}
+const resize=typeof ResizeObserver==='function'?new ResizeObserver(entries=>{for(const e of entries)position(e.target);}):null;
+const observer=typeof IntersectionObserver==='function'?new IntersectionObserver(entries=>{for(const e of entries){const card=e.target;if(e.isIntersecting&&e.intersectionRatio>=.5){position(card);card.classList.add('nu-live-offer-visible');resize?.observe(card);}else{card.classList.remove('nu-live-offer-visible');resize?.unobserve(card);}}},{threshold:[0,.5]}):null;
+function add(card){if(watched.has(card))return;const image=card.querySelector('.nu512-photo>img,:scope>img');const price=card.querySelector('.nu512-price strong,.nu289-combo-price strong,.nu190-card-content>strong');if(!image&&!price)return;card.classList.add('nu-live-offer-card');let glint=null;if(image){image.classList.add('nu-live-offer-image');glint=document.createElement('span');glint.className='nu-live-offer-glint';glint.setAttribute('aria-hidden','true');card.append(glint);}if(price)price.classList.add('nu-live-offer-price');watched.set(card,{image,glint});if(observer)observer.observe(card);else{position(card);card.classList.add('nu-live-offer-visible');resize?.observe(card);}}
+function scan(node){if(!(node instanceof Element))return;if(node.matches(selector))add(node);node.querySelectorAll(selector).forEach(add);}
+function start(){document.querySelectorAll(selector).forEach(add);const changes=new MutationObserver(records=>{let removed=false;for(const rec of records){for(const node of rec.addedNodes)scan(node);if(rec.removedNodes.length)removed=true;}if(removed)for(const card of watched.keys())if(!card.isConnected){observer?.unobserve(card);resize?.unobserve(card);watched.delete(card);}});changes.observe(document.body,{childList:true,subtree:true});}
+document.addEventListener('visibilitychange',()=>document.documentElement.classList.toggle('nu-live-offer-hidden',document.hidden));
+document.documentElement.classList.toggle('nu-live-offer-hidden',document.hidden);
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start,{once:true});else start();
+})();</script>
+{% endif %}
 <script src="/static/storefront187.js?v=538" defer></script>
 <noscript><style>html body.nu187-store-home [data-native-menu] .menu-layout{display:block!important}</style></noscript>
 <script>setTimeout(()=>{if(document.body&&!document.body.dataset.store187Ready)document.body.classList.remove("nu187-store-home");},3000);</script>
