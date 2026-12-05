@@ -92,7 +92,7 @@ async def subscribe(request:Request):
 def unsubscribe(request:Request):
     from nowup_sales107 import check_origin
     check_origin(request)
-    _auth(request,'professional'); disable_session(request.cookies.get('nowup_session','')); return {'ok':True}
+    _auth(request,'professional'); disable_session(session_token345(request)); return {'ok':True}
 
 def send(row,payload):
     try:

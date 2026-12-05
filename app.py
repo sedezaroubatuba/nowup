@@ -289,9 +289,9 @@ def unique_slug(conn, name: str, table="professionals"):
 def current_user(request: Request):
     if hasattr(request.state, "user238"):
         return request.state.user238
-    from nowup_storeaccounts345 import identity
-    token,scope345,_,_=identity(globals(),request)
-    if not token and not (scope345 and request.cookies.get('nowup_session')):
+    from nowup_storeaccounts345 import identity, MERCHANT_SESSION_COOKIE
+    token,scope345,cookie345,_=identity(globals(),request)
+    if not token and not (scope345 and (request.cookies.get(MERCHANT_SESSION_COOKIE) or request.cookies.get('nowup_session'))):
         request.state.user238=None
         return None
     from nowup_security import session_user
@@ -301,9 +301,13 @@ def current_user(request: Request):
         # Owners and administrators keep their management preview, never a
         # marketplace customer's login in a standalone storefront.
         if not row and scope345:
-            preview=session_user(conn,request.cookies.get('nowup_session'))
+            preview=session_user(conn,request.cookies.get(MERCHANT_SESSION_COOKIE))
+            if not preview:
+                preview=session_user(conn,request.cookies.get('nowup_session'))
             if preview and preview['role'] in ('admin','professional'):row=preview
     finally:conn.close()
+    if cookie345 == MERCHANT_SESSION_COOKIE and row and row['role'] != 'professional':
+        row = None
     # Public marketplace and customer entry must not inherit a merchant/admin
     # interface simply because the browser has a management session.
     path = request.url.path
@@ -1768,13 +1772,36 @@ def reset_password(token: str=Form(...), password: str=Form(...), password_confi
     finally:conn.close()
     return RedirectResponse("/entrar?senha_redefinida=1",303)
 
+@app.post("/painel/sair")
 @app.post("/sair")
 def logout(request: Request):
-    token=request.cookies.get("nowup_session")
-    if token:
-        nowup_push75.disable_session(token)
-        conn=db(); conn.execute("DELETE FROM sessions WHERE token=?",(token,)); conn.commit(); conn.close()
-    resp=RedirectResponse("/",303); resp.delete_cookie("nowup_session"); return resp
+    from nowup_storeaccounts345 import MERCHANT_SESSION_COOKIE
+    merchant = request.url.path == "/painel/sair"
+    cookie_name = MERCHANT_SESSION_COOKIE if merchant else "nowup_session"
+    cookies = {cookie_name: request.cookies.get(cookie_name)}
+    legacy = request.cookies.get("nowup_session")
+    if merchant and legacy:
+        from nowup_security import session_user
+        conn = db()
+        try:
+            legacy_user = session_user(conn, legacy)
+        finally:
+            conn.close()
+        if legacy_user and legacy_user["role"] == "professional":
+            cookies["nowup_session"] = legacy
+    destination = "/entrar?tipo=profissional" if merchant else "/"
+    resp = RedirectResponse(destination, 303)
+    for name, token in cookies.items():
+        if token:
+            nowup_push75.disable_session(token)
+            conn = db()
+            try:
+                conn.execute("DELETE FROM sessions WHERE token=?", (token,))
+                conn.commit()
+            finally:
+                conn.close()
+        resp.delete_cookie(name)
+    return resp
 
 def order_day_bounds(day):
     """Limites UTC do dia comercial em São Paulo, incluindo a virada da data."""

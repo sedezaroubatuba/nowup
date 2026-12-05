@@ -92,7 +92,7 @@ def verify_password(password: str, stored: str):
     except Exception:
         return False
 
-def create_secure_session(uid: int, dest: str, admin: bool=False, remember: bool=True):
+def create_secure_session(uid: int, dest: str, admin: bool=False, remember: bool=True, cookie_name: str='nowup_session'):
     token=secrets.token_urlsafe(32)
     ttl=timedelta(minutes=30) if admin else (timedelta(days=30) if remember else timedelta(hours=12))
     expires=(datetime.now(timezone.utc)+ttl).isoformat()
@@ -107,7 +107,7 @@ def create_secure_session(uid: int, dest: str, admin: bool=False, remember: bool
     kwargs={"httponly":True,"samesite":"lax","secure":os.getenv("NOWUP_HTTPS","0")=="1"}
     if not admin and remember:
         kwargs["max_age"]=int(ttl.total_seconds())
-    resp.set_cookie("nowup_session",token,**kwargs)
+    resp.set_cookie(cookie_name,token,**kwargs)
     return resp
 
 @router.post("/entrar")
@@ -154,9 +154,10 @@ def secure_login(request: Request, email: str=Form(...),password: str=Form(...),
             conn=db()
             try:
                 owned=conn.execute('SELECT o.id FROM orders o JOIN professionals p ON p.id=o.professional_id WHERE o.tracking_token=? AND p.user_id=?',(order_token,u['id'])).fetchone()
-                if owned:dest='/pedido/'+order_token
+                if owned:dest='/pedido/'+order_token+'?lojista=1'
             finally:conn.close()
-        response=create_secure_session(u["id"],dest,remember=remember)
+        from nowup_storeaccounts345 import MERCHANT_SESSION_COOKIE
+        response=create_secure_session(u["id"],dest,remember=remember,cookie_name=MERCHANT_SESSION_COOKIE)
         response.delete_cookie('nowup_merchant_order398',path='/')
         return response
     return create_secure_session(u["id"],"/",remember=remember)
