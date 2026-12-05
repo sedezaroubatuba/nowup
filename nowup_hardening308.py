@@ -39,7 +39,16 @@ class PublicFiles(StaticFiles):
         if not self.images_only:extensions|={'.js','.css','.html','.json','.webmanifest','.woff','.woff2','.ttf','.mp3','.wav','.ogg','.mp4'}
         if any(p.startswith('.') or p=='__pycache__' for p in parts) or Path(path).suffix.lower() not in extensions:
             raise HTTPException(404,'Arquivo não encontrado')
-        return await super().get_response(path,scope)
+        response = await super().get_response(path,scope)
+        # Cache only public, versioned stylesheets. Keep HTML, JS (including
+        # service workers), uploaded photos and all API/session data unchanged.
+        query = scope.get('query_string', b'')
+        if (not self.images_only and Path(path).suffix.lower() == '.css'
+                and response.status_code in (200, 304)
+                and any(p.startswith(b'v=') and len(p) > 2 for p in query.split(b'&'))
+                and 'cache-control' not in response.headers):
+            response.headers['Cache-Control'] = 'public, max-age=300, must-revalidate'
+        return response
 
 def save_photo(upload,directory,limit=5*1024*1024):
     if upload.content_type not in {'image/jpeg','image/png','image/webp'}:raise HTTPException(400,'Formato inválido. Use JPG, PNG ou WebP')
