@@ -199,7 +199,7 @@ if(typeof document!=='undefined')document.addEventListener('DOMContentLoaded',()
  const buttons=nav?Array.from(nav.querySelectorAll('[data-category-filter]')):[],groups=new Map();
  // Keep category selection and its scroll container aligned without moving the page.
  function markCategory362(key){
-  buttons.forEach(b=>{const active=b.dataset.categoryFilter===key;b.classList.toggle('active',active);b.setAttribute('aria-pressed',String(active));});
+  buttons.forEach(b=>{const active=b.dataset.categoryFilter===key;if(b.classList.contains('active')!==active)b.classList.toggle('active',active);const pressed=String(active);if(b.getAttribute('aria-pressed')!==pressed)b.setAttribute('aria-pressed',pressed);});
   const button=buttons.find(b=>b.dataset.categoryFilter===key);if(!button||!nav)return;motionTab(nav,button);
   const bar=nav.getBoundingClientRect(),box=button.getBoundingClientRect();
   if(box.left<bar.left+8||box.right>bar.right-8)nav.scrollLeft+=box.left-bar.left-(bar.width-box.width)/2;
@@ -210,7 +210,7 @@ if(typeof document!=='undefined')document.addEventListener('DOMContentLoaded',()
   spyFrame362=0;if(!body.classList.contains('nu187-store-home')||showcase.hidden||search.value.trim())return;
   const top=Math.max(0,sticky.getBoundingClientRect().bottom)+24;
   let current=null;for(const [key,section] of sections){const box=section.getBoundingClientRect();if(!box.height)continue;if(current===null)current=key;if(box.top<=top)current=key;else break;}
-  if(current)markCategory362(current);
+  if(current&&!buttons.some(b=>b.dataset.categoryFilter===current&&b.classList.contains('active')&&b.getAttribute('aria-pressed')==='true'))markCategory362(current);
  });}
  window.addEventListener('scroll',scheduleCategory362,{passive:true});
  window.addEventListener('resize',scheduleCategory362);
@@ -370,9 +370,12 @@ if(typeof document!=='undefined')document.addEventListener('DOMContentLoaded',()
  function filterCategory(){
   if(!selectedCategory)return;
   const entry=categoryCache.get(selectedCategory),query=search.value.trim();let count=0;
-  entry.cards.forEach(({source,node})=>{const text=(source.dataset.name||'')+' '+(source.querySelector('.menu-product-info p')?.textContent||'');const found=window.NowUpSearch179?window.NowUpSearch179.matches(text,query):text.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().includes(query.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase());const match=found&&(!selectedSubcategory261||source.dataset.subcategory261===selectedSubcategory261);if(node.hidden===match)node.hidden=!match;
+  const normalizeSearch=val=>val.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+  const normalizedQuery=normalizeSearch(query);
+  entry.cards.forEach(({source,node})=>{const inSubcategory=!selectedSubcategory261||source.dataset.subcategory261===selectedSubcategory261;let match=inSubcategory;
+   if(match&&query){const text=(source.dataset.name||'')+' '+(source.querySelector('.menu-product-info p')?.textContent||'');match=window.NowUpSearch179?window.NowUpSearch179.matches(text,query):normalizeSearch(text).includes(normalizedQuery);}if(node.hidden===match)node.hidden=!match;
    // Theme rules use display!important; enforce the actual filtered state.
-   if(match)node.style.removeProperty('display');else node.style.setProperty('display','none','important');
+   if(match){if(node.style.getPropertyValue('display'))node.style.removeProperty('display');}else if(node.style.getPropertyValue('display')!=='none'||node.style.getPropertyPriority('display')!=='important')node.style.setProperty('display','none','important');
    if(match)count++;});
   const label=count+' '+(count===1?'produto':'produtos');
   if(categoryCount.textContent!==label)categoryCount.textContent=label;
@@ -401,7 +404,7 @@ if(typeof document!=='undefined')document.addEventListener('DOMContentLoaded',()
   if(!categoryCache.has(key)){
    const grid=make('div','nu191-grid');grid.classList.toggle('nu275-combos-grid',key==='__combos256'||key==='__offers256');grid.classList.toggle('nu277-promotions-grid',key==='__offers256');const cards=group.cards.map(source=>{const node=compact(source,key==='__offers256');grid.append(node);return {source,node};});categoryFooter.before(grid);categoryCache.set(key,{grid,cards});
   }
-  categoryCache.forEach((entry,k)=>entry.grid.hidden=k!==key);
+  categoryCache.forEach((entry,k)=>{const hidden=k!==key;if(entry.grid.hidden!==hidden)entry.grid.hidden=hidden;});
   categoryView.classList.toggle('nu276-combo-view',key==='__combos256'||key==='__offers256');
   const viewName276=key==='__combos256'?'Combos':key==='__offers256'?'Promoções':group.name;
   categoryIcon.replaceChildren(window.NowUpCategory230.create(viewName276));categoryTitle.textContent=viewName276;activeCategory.textContent=viewName276+' ×';activeCategory.setAttribute('aria-label','Limpar filtro de '+viewName276);search.value='';search.placeholder=key==='__combos256'?'Buscar combos':key==='__offers256'?'Buscar promoções':'Buscar em '+group.name;search.setAttribute('aria-label',search.placeholder);filterCategory();
