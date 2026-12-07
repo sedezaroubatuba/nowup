@@ -8,7 +8,7 @@ def configure(g):
     G.update(g)
     # Reinitialize against the active database at startup (including isolated test databases).
     if initialize not in G['app'].router.on_startup:
-        G['app'].add_event_handler('startup', initialize)
+        G['app'].router.add_event_handler('startup', initialize)
     initialize()
 
 def initialize():
