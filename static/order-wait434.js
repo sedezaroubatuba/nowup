@@ -7,7 +7,7 @@
    const transferred=s.status==='whatsapp_finalized',waiting=s.status==='new';host.hidden=!waiting&&!transferred;clock.hidden=transferred;
    host.classList.toggle('is-overdue',waiting&&seconds===0);host.classList.toggle('is-whatsapp',transferred);
    if(transferred){const card=host.closest('[data-detail407],.wc418-card,.mk228-card,.order-card,#nowup-order407');card?.querySelectorAll('form[action*="/painel/pedidos/"] button, form[action*="/painel/pedidos/"] input, form[action*="/painel/pedidos/"] select').forEach(el=>el.disabled=true);title.textContent='Seu pedido será finalizado pelo WhatsApp';message.textContent=customer?'Aceite e pagamento bloqueados no NowUp para evitar duplicação. Envie a mensagem no WhatsApp para continuar com a loja.':'Cliente escolheu WhatsApp. Aceite e pagamento bloqueados no NowUp.';}
-   else if(waiting&&seconds===0){message.textContent=s.available?(customer?'A loja ainda não confirmou. Você pode continuar pelo WhatsApp.':'O cliente já pode escolher continuar pelo WhatsApp. Enquanto isso, você ainda pode aceitar.'):'Aguardando aceite da loja. O contato pelo WhatsApp está indisponível.';}
+   else if(waiting&&seconds===0){message.textContent=s.available?(customer?'A loja ainda não confirmou. Se escolher continuar pelo WhatsApp, o pedido fica registrado, mas o aceite e o Pix pelo NowUp serão bloqueados para evitar duplicação.':'O cliente já pode escolher continuar pelo WhatsApp. Enquanto isso, você ainda pode aceitar.'):'Aguardando aceite da loja. O contato pelo WhatsApp está indisponível.';}
    if(button){button.hidden=!waiting||seconds>0||!s.available;button.disabled=s.busy;}
    if(link){link.hidden=!transferred||!s.url;if(s.url)link.href=s.url;}
   }
