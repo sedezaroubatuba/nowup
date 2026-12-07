@@ -289,7 +289,7 @@ def unique_slug(conn, name: str, table="professionals"):
 def current_user(request: Request):
     if hasattr(request.state, "user238"):
         return request.state.user238
-    from nowup_storeaccounts345 import identity, MERCHANT_SESSION_COOKIE
+    from nowup_storeaccounts345 import identity, MERCHANT_SESSION_COOKIE, merchant_entry
     token,scope345,cookie345,_=identity(globals(),request)
     if not token and not (scope345 and (request.cookies.get(MERCHANT_SESSION_COOKIE) or request.cookies.get('nowup_session'))):
         request.state.user238=None
@@ -306,7 +306,7 @@ def current_user(request: Request):
                 preview=session_user(conn,request.cookies.get('nowup_session'))
             if preview and preview['role'] in ('admin','professional'):row=preview
     finally:conn.close()
-    if cookie345 == MERCHANT_SESSION_COOKIE and row and row['role'] != 'professional':
+    if (cookie345 == MERCHANT_SESSION_COOKIE or (request.query_params.get('lojista') == '1' and merchant_entry(request))) and row and row['role'] != 'professional':
         row = None
     # Public marketplace and customer entry must not inherit a merchant/admin
     # interface simply because the browser has a management session.
@@ -1597,9 +1597,6 @@ def signup_pro_page(request: Request):
 
 @app.post("/cadastro/profissional")
 def signup_professional(name: str=Form(...), email: str=Form(...), phone: str=Form(...), password: str=Form(...), password_confirm: str=Form(...), accept_terms: Optional[str]=Form(None), doc_type: str=Form("CNPJ"), document: str=Form(""), business_type: str=Form("professional"), offer_mode: str=Form("services"), plan: str=Form(...), city: str=Form(...), neighborhood: str=Form(""), cep: str=Form(""), description: str=Form(""), services: str=Form(""), category_ids: list[int]=Form(default=[]), address: str=Form(""), state: str=Form(""), legal_name: str=Form(""), owner_name: str=Form(""), owner_cpf: str=Form(""), owner_role: str=Form(""), facade: Optional[UploadFile]=File(None), company: Optional[UploadFile]=File(None), identity: Optional[UploadFile]=File(None), address_proof: Optional[UploadFile]=File(None), category_choice346: str=Form(""), business_segment346: str=Form(""), marketing_email372: str=Form(""), online_start528: str=Form(""), online_end528: str=Form(""), online_days528: list[str]=Form(default=[])):
-    initial_hours={day:{"enabled":day in online_days528,"start":online_start528,"end":online_end528} for day in DAYS}
-    if not valid_business_hours(initial_hours):
-        return RedirectResponse('/cadastro/profissional?erro=horarios',303)
     if not all(v.strip() for v in (name,address,neighborhood,city)) or state not in nowup_admin205.UFS:
         return RedirectResponse("/cadastro/profissional?erro=endereco",303)
     if plan not in ('cardapio','ambos','completo'):
@@ -1622,6 +1619,9 @@ def signup_professional(name: str=Form(...), email: str=Form(...), phone: str=Fo
         docs257=verification.evidence(fields257,dict(facade=facade,company=company,identity=identity,address_proof=address_proof),document)
     elif doc_type not in ('CPF','CNPJ') or (raw_document346 and not verification.valid_doc(document,11 if doc_type=='CPF' else 14)):
         return RedirectResponse('/cadastro/profissional?erro=documento',303)
+    initial_hours={day:{"enabled":day in online_days528,"start":online_start528,"end":online_end528} for day in DAYS}
+    if not valid_business_hours(initial_hours):
+        return RedirectResponse('/cadastro/profissional?erro=horarios',303)
     custom346='Moda e acessórios' if business_type=='fashion' else business_segment346.strip()
     if len(custom346)>100 or ((category_choice346=='other' or business_type=='other') and not custom346):
         return RedirectResponse('/cadastro/profissional?erro=segmento',303)
@@ -2462,7 +2462,7 @@ def pro_order_status(request: Request, order_id: int, status: str=Form(...), rea
         conn.rollback(); conn.close()
         if "application/json" in request.headers.get("accept", ""):
             return order_status_response407(request,order_id,status)
-        return RedirectResponse("/pedido/"+order["tracking_token"] if return_to=="link" else f"/painel?abrir_pedido={order_id}#pedido-{order_id}",303)
+        return RedirectResponse("/pedido/"+order["tracking_token"]+"?lojista=1" if return_to=="link" else f"/painel?abrir_pedido={order_id}#pedido-{order_id}",303)
     rank={"reviewing":0,"revision_approved":0,"new":0,"awaiting_payment":0,"confirmed":1,"preparing":2,"ready":3,"out_for_delivery":4,"completed":5}
     if order["status"] in {"completed","cancelled","rejected","whatsapp_finalized"} or (status in rank and rank[status]<rank.get(order["status"],0)):
         conn.rollback(); conn.close(); return RedirectResponse(f"/painel?erro=pedido-encerrado&abrir_pedido={order_id}#pedido-{order_id}",303)
@@ -2487,7 +2487,7 @@ def pro_order_status(request: Request, order_id: int, status: str=Form(...), rea
     conn.commit(); conn.close()
     if "application/json" in request.headers.get("accept", ""):
         return order_status_response407(request,order_id,status)
-    if return_to=="link":return RedirectResponse("/pedido/"+order["tracking_token"],303)
+    if return_to=="link":return RedirectResponse("/pedido/"+order["tracking_token"]+"?lojista=1",303)
     return RedirectResponse(f"/painel?ok=pedido&abrir_pedido={order_id}#pedido-{order_id}",303)
 
 @app.post("/painel/pedidos/{order_id}/editar")

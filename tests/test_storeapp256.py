@@ -9,7 +9,7 @@ def shop(checkout,monkeypatch):
     customer.update(name='Audit',phone='12999999999')
     with m.db() as c:
         p=c.execute('SELECT p.* FROM professionals p JOIN products pr ON pr.professional_id=p.id WHERE pr.id=?',(pid,)).fetchone();slug=p['slug']
-        c.execute("UPDATE professionals SET display_name='Sede Zero',avatar_filename='',plan_active='completo' WHERE id=?",(p['id'],))
+        c.execute("UPDATE professionals SET display_name='Sede Zero',avatar_filename='',plan_active='completo',whatsapp='12988887777' WHERE id=?",(p['id'],))
     monkeypatch.setattr(m.nowup_home210,'G',dict(m.nowup_home210.G))
     m.nowup_home210.configure(vars(m))
     return m,client,slug,p['id'],url,data,pid

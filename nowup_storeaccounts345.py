@@ -41,7 +41,7 @@ def merchant_entry(request):
     return (path == '/painel' or path.startswith('/painel/')
             or path in ('/app/lojista', '/lojista/entrar')
             or (path in ('/entrar', '/sessao420') and request.query_params.get('tipo') == 'profissional')
-            or ('/pedido/' in path and request.query_params.get('lojista') == '1'))
+            or (('/pedido/' in path or '/pedidos/' in path) and request.query_params.get('lojista') == '1'))
 
 
 def identity(g,request):

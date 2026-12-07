@@ -9,6 +9,9 @@ import nowup_admin227 as adm
 def communication(checkout,monkeypatch):
     m,client,*_=checkout
     monkeypatch.setenv('NOWUP_COMMUNICATION_WORKER','0')
+    # This fixture uses a separate database without running the whole lifespan.
+    monkeypatch.setattr(m.nowup_home210,'G',dict(m.nowup_home210.G))
+    m.nowup_home210.configure(vars(m))
     monkeypatch.setattr(adm,'G',dict(vars(m)));adm.initialize();monkeypatch.setattr(comm,'G',dict(vars(m)));comm.initialize()
     with m.db() as c:
         p=dict(c.execute('SELECT p.* FROM professionals p JOIN products pr ON pr.professional_id=p.id LIMIT 1').fetchone())
@@ -152,7 +155,7 @@ def test_real_signup_records_consent_and_terms_without_changing_activation(commu
     monkeypatch.setattr(m,'normalize_email',lambda e:e)
     monkeypatch.setattr(m,'email_service_configured',lambda:True)
     monkeypatch.setattr(m,'send_verification',lambda *args:True)
-    b=dict(name='Nova loja',email='newowner@example.com',phone='12999999999',password='strong-password',password_confirm='strong-password',accept_terms='1',plan='cardapio',offer_mode='menu',city='Ubatuba',state='SP',neighborhood='Centro',address='Rua teste, 10',business_type='restaurant',marketing_email372='1')
+    b=dict(name='Nova loja',email='newowner@example.com',phone='12999999999',password='strong-password',password_confirm='strong-password',accept_terms='1',plan='cardapio',offer_mode='menu',city='Ubatuba',state='SP',neighborhood='Centro',address='Rua teste, 10',business_type='restaurant',marketing_email372='1',online_start528='09:00',online_end528='18:00',online_days528=['segunda'])
     r=client.post('/cadastro/profissional',data=b,follow_redirects=False)
     assert r.status_code==303 and r.headers['location']=='/cadastro/aguardando',r.text
     with m.db() as c:

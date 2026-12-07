@@ -1,16 +1,27 @@
 from nowup_combos303 import current_price
 """Revisões de pedido com aprovação explícita e valores em centavos."""
 import json
+import sqlite3
 from fastapi import Request, HTTPException
 from fastapi.responses import RedirectResponse, JSONResponse
 
 EARLY={'new','awaiting_payment','reviewing','revision_approved'}
 
 def initialize(conn):
-    conn.execute('''CREATE TABLE IF NOT EXISTS order_revisions(id INTEGER PRIMARY KEY AUTOINCREMENT,order_id INTEGER NOT NULL,items_json TEXT NOT NULL,total_cents INTEGER NOT NULL,state TEXT NOT NULL DEFAULT 'pending',message TEXT NOT NULL DEFAULT '',created_at TEXT NOT NULL)''')
+    conn.execute('''CREATE TABLE IF NOT EXISTS order_revisions(id INTEGER PRIMARY KEY AUTOINCREMENT,order_id INTEGER NOT NULL,items_json TEXT NOT NULL,total_cents INTEGER NOT NULL,state TEXT NOT NULL DEFAULT 'pending',message TEXT NOT NULL DEFAULT '',created_at TEXT NOT NULL,delivery_json424 TEXT NOT NULL DEFAULT '{}')''')
     conn.execute('CREATE INDEX IF NOT EXISTS idx_revision_order ON order_revisions(order_id,id)')
-    if 'delivery_json424' not in {r['name'] for r in conn.execute('PRAGMA table_info(order_revisions)')}:
-        conn.execute("ALTER TABLE order_revisions ADD COLUMN delivery_json424 TEXT NOT NULL DEFAULT '{}'")
+    # Legacy databases may be opened by simultaneous order requests. Only ignore
+    # a confirmed duplicate-column race; all other migration errors must surface.
+    def has_delivery_column():
+        return 'delivery_json424' in {r['name'] for r in conn.execute('PRAGMA table_info(order_revisions)')}
+    if not has_delivery_column():
+        try:
+            conn.execute("ALTER TABLE order_revisions ADD COLUMN delivery_json424 TEXT NOT NULL DEFAULT '{}'")
+        except sqlite3.OperationalError as exc:
+            duplicate = (str(exc).lower() == 'duplicate column name: delivery_json424'
+                or getattr(exc.__cause__, 'sqlstate', None) == '42701')
+            if not duplicate or not has_delivery_column():
+                raise
 
 def build_items(conn,order,keep,quantities,additions,prices=None):
     original=conn.execute('SELECT * FROM order_items WHERE order_id=? ORDER BY id',(order['id'],)).fetchall()
@@ -92,7 +103,7 @@ def install(g):
             c.commit()
             if 'application/json' in request.headers.get('accept',''):
                 return JSONResponse({'id':order_id,'status':'awaiting_approval'},headers={'Cache-Control':'private, no-store'})
-            if form.get('return_to')=='link':return RedirectResponse('/pedido/'+o['tracking_token'],303)
+            if form.get('return_to')=='link':return RedirectResponse('/pedido/'+o['tracking_token']+'?lojista=1',303)
             return RedirectResponse(f'/painel?abrir_pedido={order_id}#pedido-{order_id}',303)
         finally:c.close()
     @app.post('/pedido/{token}/revisao/{revision_id}')

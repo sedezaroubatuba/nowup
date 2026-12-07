@@ -202,10 +202,7 @@ def install(g):
         if len(address)>300 or len(neighborhood)>120 or len(address_reference)>220 or len(notes)>500:raise HTTPException(400,'Revise o tamanho dos dados do pedido')
         conn=g['db']()
         try:
-            setting=conn.execute('SELECT whatsapp,mode FROM store_menu257 WHERE professional_id=?',(p['id'],)).fetchone()
             mode='whatsapp' # Independent menu always hands the order to WhatsApp.
-            if mode=='both':mode='whatsapp'
-            number=phone((setting['whatsapp'] if setting and setting['whatsapp'] else p['whatsapp'])) if mode!='panel' else ''
             from nowup_checkout229 import begin_checkout,remember_checkout
             identity=user['id'] if user and user['role']=='customer' else 0
             if not re.fullmatch(r'[A-Za-z0-9_-]{16,128}',request_key):raise HTTPException(400,'Atualize o carrinho antes de enviar.')
@@ -220,6 +217,13 @@ def install(g):
             fresh=conn.execute("SELECT p.* FROM professionals p JOIN users u ON u.id=p.user_id WHERE p.id=? AND p.blocked=0 AND p.admission_status='approved' AND p.plan_active IN ('cardapio','completo') AND p.is_premium=1 AND p.offer_mode IN ('menu','catalog') AND u.is_active=1"+lock,(p['id'],)).fetchone()
             if not fresh:raise HTTPException(409,'Loja indisponível')
             p=dict(fresh)
+            # An already recorded request must remain retrievable even when the
+            # merchant later changes/removes the destination. Validate only new orders.
+            setting=conn.execute('SELECT whatsapp,mode FROM store_menu257 WHERE professional_id=?',(p['id'],)).fetchone()
+            try:
+                number=phone(setting['whatsapp'] if setting and setting['whatsapp'] else p['whatsapp'])
+            except HTTPException as exc:
+                raise HTTPException(409,'A loja precisa configurar um WhatsApp válido para receber novos pedidos.') from exc
             clean,subtotal,fee,area,total,change=validate(g,conn,p,cart_json,fulfillment_type,payment_method,address,neighborhood,change_for,scheduled_for380)
         except Exception:
             conn.close();raise

@@ -105,7 +105,7 @@ def test_whatsapp_merchant_login_returns_to_order_only_after_ownership_check(cha
         owner=dict(c.execute('SELECT u.* FROM users u JOIN professionals p ON p.user_id=u.id WHERE p.id'+('<>?' if wrong_owner else '=?')+' LIMIT 1',(pid,)).fetchone())
         c.execute('UPDATE users SET password_hash=?,email_verified=1 WHERE id=?',(m.hash_password('merchant398-password'),owner['id']))
     response=client.post('/entrar',data={'email':owner['email'],'password':'merchant398-password','tipo':'profissional'},follow_redirects=False)
-    expected='/painel' if wrong_owner else '/pedido/'+result['redirect'].rsplit('/',1)[1]
+    expected='/painel' if wrong_owner else '/pedido/'+result['redirect'].rsplit('/',1)[1]+'?lojista=1'
     assert response.status_code==303 and response.headers['location']==expected,response.text
     assert 'nowup_merchant_order398' not in client.cookies
 

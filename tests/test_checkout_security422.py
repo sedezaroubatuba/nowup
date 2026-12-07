@@ -15,7 +15,7 @@ def test_top_level_values_are_rejected_without_creating_order(checkout,field):
 @pytest.mark.parametrize('payload',[{'price_cents':1},{'unitPrice':1},{'customization':{'price':1}},{'options':[{'id':1,'price':1}]}])
 def test_cart_amounts_are_rejected_in_both_channels(checkout,path,payload):
     m,client,url,data,pid,_=checkout
-    with m.db() as c:c.execute("UPDATE professionals SET plan_active='completo' WHERE id=(SELECT professional_id FROM products WHERE id=?)",(pid,))
+    with m.db() as c:c.execute("UPDATE professionals SET plan_active='completo',whatsapp='12988887777' WHERE id=(SELECT professional_id FROM products WHERE id=?)",(pid,))
     data['cart_json']=json.dumps([{'id':pid,'quantity':1,**payload}])
     response=client.post(url.replace('/menu/pedido',path),data=data,follow_redirects=False)
     assert response.status_code==400
@@ -26,7 +26,7 @@ def make_order(checkout,method='pix',channel='internal'):
     with m.db() as c:
         pro=c.execute('SELECT professional_id FROM products WHERE id=?',(pid,)).fetchone()[0]
         owner=c.execute('SELECT user_id FROM professionals WHERE id=?',(pro,)).fetchone()[0]
-        c.execute("UPDATE professionals SET plan_active='completo',pix_key='12999999999',pix_key_type='phone',pix_receiver_name='SEDE ZERO',pix_receiver_city='UBATUBA' WHERE id=?",(pro,))
+        c.execute("UPDATE professionals SET plan_active='completo',whatsapp='12988887777',pix_key='12999999999',pix_key_type='phone',pix_receiver_name='SEDE ZERO',pix_receiver_city='UBATUBA' WHERE id=?",(pro,))
     customer.update(name='Cliente de teste',phone='12999999999')
     result=client.post(url if channel=='internal' else url.replace('/menu/pedido','/menu/whatsapp'),data={**data,'payment_method':method},follow_redirects=False)
     assert result.status_code in (200,303),result.text
