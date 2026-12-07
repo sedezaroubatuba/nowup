@@ -1,0 +1,36 @@
+name: Auditoria isolada 07-12-2026
+on:
+  push:
+    branches: [codex/auditoria-isolada-20261207]
+permissions:
+  contents: read
+jobs:
+  regression:
+    if: github.ref == 'refs/heads/codex/auditoria-isolada-20261207'
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    env:
+      PYTHONPATH: '.:tests'
+      NOWUP_DB_ENGINE: sqlite
+      NOWUP_ADMIN_EMAIL: audit308@example.invalid
+      NOWUP_ADMIN_PASSWORD: isolated-security-test-password
+      NOWUP_BACKUP_ENABLED: '0'
+      BREVO_API_KEY: ''
+      NOWUP_EMAIL_FROM: ''
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci
+      - run: pip install -r requirements-dev.txt
+      - name: JavaScript syntax
+        run: node --check static/order-chat206.js
+      - name: Focused regressions
+        run: python -m pytest tests/test_regressions_20261207.py -q --disable-warnings
+      - name: Full server suite
+        if: success() || failure()
+        run: python -m pytest tests test_admin205.py -q --disable-warnings
