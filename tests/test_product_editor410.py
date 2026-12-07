@@ -43,7 +43,12 @@ def test_fixed_combo_components_are_automatic_in_checkout_and_receipt(env,quanti
         config=parse_config({'combo_items':items,'notes':True})
         combo=c.execute("INSERT INTO products(professional_id,name,category,price_cents,is_combo256,extras_mode,available,customization192,created_at,updated_at) VALUES(?,'Combo410','Combos',3900,1,'none',1,?,?,?)",(pid,json.dumps(config),m.now_iso(),m.now_iso())).lastrowid
         store=dict(c.execute('SELECT * FROM professionals WHERE id=?',(pid,)).fetchone());store['allows_pickup']=1;store['minimum_order_cents']=0
-        rows,total,*_=validate(vars(m),c,store,json.dumps([{'id':combo,'quantity':1,'customization':{}}]),'pickup','pix','','','')
+        # This test verifies combo composition, not the current wall-clock schedule.
+        store['business_status']='open'
+        store['business_hours']=json.dumps({day:{'enabled':True,'start':'00:00','end':'23:59'} for day in m.DAYS})
+        fixed=m.datetime(2026,1,5,12,0,tzinfo=m.SAO_PAULO_TZ)
+        context={**vars(m),'shop_status':lambda p:m.shop_status(p,now=fixed)}
+        rows,total,*_=validate(context,c,store,json.dumps([{'id':combo,'quantity':1,'customization':{}}]),'pickup','pix','','','')
         assert total==3900
         packed=read_pack(rows[0][0]['combo_pack305'])
         assert [(i['product_id'],i['quantity'],i['role']) for i in packed['items']]==[(i['product_id'],i['quantity'],'principal') for i in items]
