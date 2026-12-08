@@ -76,7 +76,8 @@ def test_real_dedicated_hosts_share_database_not_cookies(setup345,monkeypatch):
     with main.db() as c:
         owner=c.execute('SELECT email FROM users WHERE id=?',(a['user_id'],)).fetchone()[0]
         c.execute('UPDATE users SET password_hash=?,email_verified=1 WHERE id=?',(main.hash_password('split-host-password'),a['user_id']))
-    with TestClient(main.app,base_url=buyer_host,follow_redirects=False) as browser:
+    browser=TestClient(main.app,base_url=buyer_host,follow_redirects=False)
+    try:
         assert browser.get(owner_host+'/').headers['location']=='/app/lojista'
         assert browser.get(owner_host+'/app/lojista').headers['location']=='/entrar?tipo=profissional'
         assert browser.get(buyer_host+'/entrar').headers['location']=='/entrar?tipo=cliente'
@@ -97,3 +98,6 @@ def test_real_dedicated_hosts_share_database_not_cookies(setup345,monkeypatch):
         assert browser.post(buyer_host+'/sair',headers={'Origin':buyer_host}).status_code==303
         assert not browser.get(buyer_host+'/sessao420').json()['authenticated']
         assert browser.get(owner_host+'/sessao420').json()['role']=='professional'
+
+    finally:
+        browser.close()
