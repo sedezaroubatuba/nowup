@@ -16,3 +16,10 @@ test('an explicit customer opt-out survives reload until the customer enables ag
 });
 
 test('a marketplace push never navigates a private store window',async()=>{const w=worker('static/nowup-push-sw.js');let pending;const navigated=[];w.clientApi.matchAll=async()=>[{url:'https://nowup.test/p/private/menu',navigate:async()=>assert.fail('private store window changed'),focus:async()=>{}},{url:'https://nowup.test/cliente',navigate:async url=>{navigated.push(url);return {}},focus:async()=>{}}];w.handlers.notificationclick({notification:{data:{url:'/suporte?chamado=2'},close(){}},waitUntil:p=>pending=p});await pending;assert.deepEqual(navigated,['https://nowup.test/suporte?chamado=2']);assert.deepEqual(w.opened,[])});
+
+test('customer notification does not reuse a merchant window',async()=>{
+ const w=worker('static/nowup-push-sw.js');let pending;const navigated=[];
+ w.clientApi.matchAll=async()=>[{url:'https://nowup.test/painel',navigate:async()=>assert.fail('merchant window changed'),focus:async()=>{}},{url:'https://nowup.test/cliente',navigate:async url=>{navigated.push(url);return {}},focus:async()=>{}}];
+ w.handlers.notificationclick({notification:{data:{url:'/suporte?chamado=2'},close(){}},waitUntil:p=>pending=p});await pending;
+ assert.deepEqual(navigated,['https://nowup.test/suporte?chamado=2']);assert.deepEqual(w.opened,[]);
+});

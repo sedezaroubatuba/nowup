@@ -2,7 +2,7 @@
 (()=>{'use strict';
  const root=document.querySelector('.pro-dashboard');
  if(!root)return;
- let config={costs:{}};
+ let config=null;
  const parse=value=>{
   const raw=String(value||'').trim().replace(/\s/g,'');
   if(!raw)return NaN;
@@ -10,6 +10,8 @@
   return Number(normalized);
  };
  function apply(){
+  // Never submit an empty cost for an existing product before its saved value loads.
+  if(!config)return;
   root.querySelectorAll('form.product-form').forEach(form=>{
    if(!/^\/painel\/cardapio\/produtos(?:\/\d+)?$/.test(new URL(form.action,location.href).pathname))return;
    const id=new URL(form.action,location.href).pathname.match(/produtos\/(\d+)$/)?.[1];
@@ -50,7 +52,7 @@
  }
  async function load(){
   try{const response=await fetch('/painel/custos/config',{credentials:'same-origin',cache:'no-store'});
-   if(response.ok)config=await response.json();
+   if(response.ok){const data=await response.json();if(data&&data.costs&&typeof data.costs==='object'&&!Array.isArray(data.costs))config=data;}
   }catch(_){}
   apply();
  }

@@ -39,7 +39,7 @@ def test_customer_name_and_per_unit_kitchen_details_and_prices(checkout):
     with m.db() as c:assert c.execute('SELECT COUNT(*) FROM checkout_item_details413 WHERE item_id=?',(item_id,)).fetchone()[0]==0
 
 
-def test_optional_costs_allow_explicit_half_price_estimate(checkout):
+def test_optional_costs_allow_illustrative_twenty_percent_margin(checkout):
     m,client,pid,_,foreign=checkout
     from nowup_costs413 import status,effective_cost
     with m.db() as c:
@@ -58,7 +58,7 @@ def test_optional_costs_allow_explicit_half_price_estimate(checkout):
     assert client.post('/painel/cardapio/produtos',data=data,follow_redirects=False).status_code==303
     with m.db() as c:
         created=c.execute('SELECT id FROM products WHERE professional_id=? AND name=?',(pid,data['name'])).fetchone()[0]
-        assert effective_cost(c,pid,created)=={'cents':500,'estimated':True}
+        assert effective_cost(c,pid,created)=={'cents':800,'estimated':True}
         c.execute('DELETE FROM products WHERE id=?',(created,))
     data['cost_price413']='4,00'
     assert client.post('/painel/cardapio/produtos',data=data,follow_redirects=False).status_code==303

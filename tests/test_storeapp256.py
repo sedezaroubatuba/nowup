@@ -122,7 +122,8 @@ def test_real_customer_login_returns_to_store_and_preserves_session(shop,monkeyp
 
 def test_customer_history_is_scoped_by_customer_and_store(shop,monkeypatch):
     m,client,slug,pid,url,data,_=shop
-    client.post('/p/'+slug+'/menu/whatsapp',data=data,headers={'Accept':'application/json','X-Nowup-Store-App':'256'})
+    order=client.post('/p/'+slug+'/menu/whatsapp',data=data,headers={'Accept':'application/json','X-Nowup-Store-App':'256'})
+    assert order.status_code==200,order.text
     page=client.get('/p/'+slug+'/pedidos');assert page.status_code==200,page.text
     assert 'Ver pedido' in page.text and 'Sede Zero' in page.text
     with m.db() as c:other=c.execute('SELECT slug FROM professionals WHERE id<>? LIMIT 1',(pid,)).fetchone()[0]
