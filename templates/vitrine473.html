@@ -65,7 +65,7 @@
 <div><h3>{{shop.display_name}}</h3><small>{{shop.shop_status.label}}</small></div><a href="/p/{{shop.slug|urlencode}}{{'/menu' if has_menu else ''}}">Ver loja <span aria-hidden="true">›</span></a>
 </article>{% endfor %}
 {% if multi %}</div>{% endif %}
-<a class="nu512-more-stores" href="/lojas?city={{city|urlencode}}">Ver mais lojas ›</a>
+{% if marketplace_stores|length > 12 %}<a class="nu512-more-stores" href="/profissionais?q={{(q or '')|urlencode}}&city={{city|urlencode}}&category={{(store_category or category or '')|urlencode}}&open_now={{open_now or ''}}&business_type={{(business_type or '')|urlencode}}">Continuar vendo lojas ({{marketplace_stores|length}}) ›</a>{% else %}<a class="nu512-more-stores" href="/lojas?city={{city|urlencode}}&q={{(q or '')|urlencode}}&category={{(store_category or category or '')|urlencode}}&open_now={{open_now or ''}}">Ver mais lojas ›</a>{% endif %}
 {% if selected_store %}<p class="nu510-filter-note">Exibindo produtos de {{selected_store.display_name}}. <a href="/?city={{city|urlencode}}">Ver todas as lojas</a></p>{% endif %}
 </section>
 {% set combo_photos=showcase_groups.get('combos',('Combos',[]))[1]|selectattr('image_filename')|list %}
