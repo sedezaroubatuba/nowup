@@ -667,6 +667,9 @@ def init_db():
     ensure_column(conn, "orders", "cancellation_reason", "TEXT NOT NULL DEFAULT ''")
     conn.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_orders_tracking_token ON orders(tracking_token) WHERE tracking_token!=''")
     ensure_column(conn, "professionals", "order_receive_mode", "TEXT NOT NULL DEFAULT 'hybrid'")
+    ensure_column(conn, "professionals", "simple_whatsapp144", "INTEGER NOT NULL DEFAULT 0")
+    ensure_column(conn, "professionals", "simple_display144", "TEXT NOT NULL DEFAULT 'catalog'")
+    ensure_column(conn, "products", "simple_unit144", "TEXT NOT NULL DEFAULT 'unit'")
     ensure_column(conn, "orders", "receive_mode", "TEXT NOT NULL DEFAULT 'panel'")
     ensure_column(conn, "professionals", "delivery_fee_cents", "INTEGER NOT NULL DEFAULT 0")
     ensure_column(conn, "professionals", "minimum_order_cents", "INTEGER NOT NULL DEFAULT 0")
@@ -1168,6 +1171,9 @@ def native_menu(request: Request, slug: str):
         product_options.setdefault(row["product_id"],[]).append(row)
     conn.execute("UPDATE professionals SET menu_clicks=menu_clicks+1 WHERE id=?",(p["id"],))
     conn.execute("INSERT INTO analytics_events(professional_id,event_type,created_at) VALUES(?,?,?)",(p["id"],"menu_click",now_iso())); conn.commit()
+    if p["simple_whatsapp144"]:
+        from nowup_simple144 import storefront
+        return storefront(request, conn, p, templates, shop_status, order_whatsapp_number)
     product_groups,delivery_zones=menu_rules89(conn,p["id"]); conn.close()
     status=shop_status(p)
     signed_in=current_user(request)
@@ -1237,6 +1243,7 @@ def native_menu_order(request: Request, slug: str, customer_name: str=Form(...),
         lock255=" FOR UPDATE" if getattr(conn,'dialect','sqlite')=='postgres' else ""
         p=conn.execute("SELECT * FROM professionals WHERE id=? AND blocked=0 AND admission_status='approved' AND plan_active IN ('cardapio','ambos') AND EXISTS(SELECT 1 FROM users owner255 WHERE owner255.id=professionals.user_id AND owner255.is_active=1)"+lock255,(p['id'],)).fetchone()
         if not p:raise HTTPException(409,"Esta loja não está recebendo pedidos. Revise seu carrinho.")
+        if p["simple_whatsapp144"]:raise HTTPException(409,"Esta loja atende diretamente pelo WhatsApp. Abra o catálogo novamente.")
         if fulfillment_type not in ('delivery','pickup'):raise HTTPException(400,"Escolha entrega ou retirada.")
         if payment_method not in ('pix','cash','credit','debit','on_delivery'):raise HTTPException(400,"Escolha uma forma de pagamento válida.")
         if not shop_status(p)["open"]: conn.close(); return RedirectResponse(f"/p/{slug}/menu?fechado=1",303)
@@ -1483,7 +1490,7 @@ def signup_pro_page(request: Request):
     return templates.TemplateResponse("signup_professional.html", context(request, active_cities=active_cities()))
 
 @app.post("/cadastro/profissional")
-def signup_professional(name: str=Form(...), email: str=Form(...), phone: str=Form(...), password: str=Form(...), password_confirm: str=Form(...), accept_terms: Optional[str]=Form(None), doc_type: str=Form(...), document: str=Form(...), business_type: str=Form("professional"), offer_mode: str=Form("services"), plan: str=Form(...), city: str=Form(...), neighborhood: str=Form(""), cep: str=Form(""), description: str=Form(""), services: str=Form(""), category_ids: list[int]=Form(default=[]), address: str=Form(""), state: str=Form("")):
+def signup_professional(simple_whatsapp: str=Form("0"), name: str=Form(...), email: str=Form(...), phone: str=Form(...), password: str=Form(...), password_confirm: str=Form(...), accept_terms: Optional[str]=Form(None), doc_type: str=Form(...), document: str=Form(...), business_type: str=Form("professional"), offer_mode: str=Form("services"), plan: str=Form(...), city: str=Form(...), neighborhood: str=Form(""), cep: str=Form(""), description: str=Form(""), services: str=Form(""), category_ids: list[int]=Form(default=[]), address: str=Form(""), state: str=Form("")):
     if not all(v.strip() for v in (name,address,neighborhood,city)) or state not in nowup_admin205.UFS:
         return RedirectResponse("/cadastro/profissional?erro=endereco",303)
     if plan not in ('cardapio','ambos'):
@@ -1521,7 +1528,7 @@ def signup_professional(name: str=Form(...), email: str=Form(...), phone: str=Fo
         offer_mode=offer_mode if offer_mode in ("services","menu","catalog") else "services"
         cur=conn.execute("INSERT INTO professionals(user_id,slug,display_name,doc_type,document,whatsapp,city,neighborhood,cep,description,services,business_type,offer_mode,plan_active,plan_requested,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
                          (uid,slug,name.strip(),doc_type,document.strip(),phone.strip(),city.strip(),neighborhood.strip(),cep.strip(),description.strip(),services.strip(),business_type,offer_mode,'none',plan,now_iso())); pid=cur.lastrowid
-        conn.execute("UPDATE professionals SET address=?,state=? WHERE id=?",(address.strip()[:300],state,pid))
+        conn.execute("UPDATE professionals SET address=?,state=?,simple_whatsapp144=? WHERE id=?",(address.strip()[:300],state,1 if plan=="cardapio" and simple_whatsapp=="1" else 0,pid))
         conn.execute("UPDATE users SET address=?,neighborhood=?,city=?,state=? WHERE id=?",(address.strip()[:300],neighborhood.strip()[:120],city,state,uid))
         for cid in category_ids[:1]:
             conn.execute("INSERT OR IGNORE INTO professional_categories(professional_id,category_id) VALUES(?,?)",(pid,cid))
@@ -1654,6 +1661,9 @@ def orders_for_day(conn, professional_id, day, status="todos"):
 def pro_panel(request: Request, mes: str="", inicio: str="", fim: str="", pedido_status: str="todos", pedido_dia: str="", abrir_pedido: int=0, conta: int=0):
     u=require_user(request,"professional"); conn=db()
     p=conn.execute("SELECT * FROM professionals WHERE user_id=?",(u["id"],)).fetchone()
+    if p and p["simple_whatsapp144"] and p["is_premium"] and p["plan_active"] in ("cardapio","ambos"):
+        from nowup_simple144 import merchant_panel
+        return merchant_panel(request,conn,p,templates)
     expire_hybrid_orders(conn,professional_id=p["id"]); conn.commit()
     included_catalog195=nowup_included195.catalog(conn,p["id"])
     shared_extras=conn.execute("SELECT * FROM shared_extras155 WHERE professional_id=? ORDER BY name,id",(p["id"],)).fetchall()
@@ -2356,9 +2366,9 @@ def save_image(upload: UploadFile):
 
 @app.post("/painel/fotos")
 def upload_photo(request: Request, photo: UploadFile=File(...), caption: str=Form("")):
-    u=require_user(request,"professional"); conn=db(); p=conn.execute("SELECT id FROM professionals WHERE user_id=?",(u["id"],)).fetchone()
+    u=require_user(request,"professional"); conn=db(); p=conn.execute("SELECT id,simple_whatsapp144 FROM professionals WHERE user_id=?",(u["id"],)).fetchone()
     count=conn.execute("SELECT COUNT(*) FROM photos WHERE professional_id=?",(p["id"],)).fetchone()[0]
-    if count>=MAX_PHOTOS: conn.close(); return RedirectResponse("/painel?erro=limite-fotos",303)
+    if count>=(15 if p["simple_whatsapp144"] else MAX_PHOTOS): conn.close(); return RedirectResponse("/painel?erro=limite-fotos",303)
     fn=save_image(photo); is_cover=1 if count==0 else 0
     conn.execute("INSERT INTO photos(professional_id,filename,caption,is_cover,created_at) VALUES(?,?,?,?,?)",(p["id"],fn,caption[:160],is_cover,now_iso())); conn.commit(); conn.close()
     return RedirectResponse("/painel?ok=foto",303)
@@ -3081,3 +3091,7 @@ nowup_groups260.register(app, db, require_user, require_premium_catalog, save_im
 
 # V261: category > subcategory navigation and optional product assignment.
 nowup_subcategories261.register(app, db, require_user, require_premium_catalog, now_iso)
+
+
+import nowup_simple144
+nowup_simple144.register(app, db, require_user, order_whatsapp_number, save_image, now_iso)

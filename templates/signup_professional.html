@@ -2,6 +2,7 @@
 <div class="container"><div class="formCard"><h1>Cadastro profissional</h1><p class="muted">Crie seu perfil para divulgar seus serviços. O pagamento dos serviços continua direto entre profissional e cliente.</p>
 {% set erro=request.query_params.get('erro') %}
 {% if erro=='email_indisponivel' %}<div class="alert danger">A confirmação de e-mail está temporariamente indisponível. O administrador precisa concluir a configuração.</div>{% elif erro=='envio_email' %}<div class="alert danger">Não foi possível enviar a confirmação. Nenhuma conta foi liberada; tente novamente.</div>{% endif %}
+{% if erro=='endereco' %}<div class="alert danger">Informe endereço, bairro, cidade e estado.</div>{% endif %}
 {% if erro=='plano' %}<div class="alert danger">Selecione um plano e o conteúdo compatível.</div>{% endif %}
 {% if erro=='email_invalido' %}<div class="alert danger">Digite um e-mail real e válido. O domínio do e-mail também é verificado.</div>{% elif erro=='telefone' %}<div class="alert danger">Digite um celular válido com DDD.</div>{% elif erro=='admin' %}<div class="alert danger">Este e-mail está reservado para o administrador. Use outro e-mail para cadastro comum.</div>{% elif erro=='email' %}<div class="alert danger">Este e-mail já está cadastrado. Tente entrar na sua conta.</div>{% elif erro=='senha' %}<div class="alert danger">A senha precisa ter pelo menos 8 caracteres.</div>{% elif erro=='confirmacao' %}<div class="alert danger">As duas senhas não são iguais.</div>{% elif erro=='termos' %}<div class="alert danger">Você precisa aceitar os Termos de Uso e a Política de Privacidade.</div>{% endif %}
 <form method="post"><div class="grid2">
@@ -11,11 +12,14 @@
 <input class="input" type="password" name="password" placeholder="Senha (mín. 8 caracteres)" minlength="8" required>
 <input class="input" type="password" name="password_confirm" placeholder="Confirme sua senha" minlength="8" required>
 <select name="business_type" required><option value="restaurant">Restaurante ou lanchonete</option><option value="store">Loja ou comércio</option><option value="convenience">Conveniência ou adega</option></select>
-<label>Escolha seu plano<select name="plan" required><option value="cardapio">Cardápio Digital — R$ 49,90/mês</option><option value="ambos">Vitrine NowUp + Cardápio Digital — R$ 99,90/mês</option></select></label><label>Tipo de produtos<select name="offer_mode" required><option value="menu">Cardápio — comidas e bebidas</option><option value="catalog">Catálogo — produtos da loja</option></select><small>O plano Vitrine já inclui o Cardápio Digital. Você pode solicitar upgrade depois, sem criar outra loja.</small></label>
+<label>Escolha seu plano<select name="plan" required><option value="cardapio">Cardápio Simples Lojista — R$ 49,90/mês</option><option value="ambos">Vitrine NowUp + Cardápio Digital — R$ 99,90/mês</option></select></label><label>Tipo de produtos<select name="offer_mode" required><option value="menu">Cardápio — comidas e bebidas</option><option value="catalog">Catálogo — produtos da loja</option></select><small>O plano Vitrine já inclui o Cardápio Digital. Você pode solicitar upgrade depois, sem criar outra loja.</small></label>
+<label class="check"><input type="checkbox" name="simple_whatsapp" value="1" checked> Cardápio simples: seleção de produtos e envio direto ao WhatsApp (plano de R$ 49,90). Desmarque para manter o cardápio tradicional.</label>
 <select name="doc_type"><option>CNPJ</option><option>CPF</option></select>
 <input class="input" name="document" placeholder="CNPJ ou CPF" required>
 <select name="city" required>{% for c in active_cities %}<option value="{{c}}">{{c}}</option>{% endfor %}</select>
-<input class="input" name="neighborhood" placeholder="Bairro">
+<input class="input" name="address" placeholder="Endereço e número" required>
+<input class="input" name="neighborhood" placeholder="Bairro" required>
+<label>Estado<select name="state" required>{% for uf in ["SP","AC","AL","AP","AM","BA","CE","DF","ES","GO","MA","MT","MS","MG","PA","PB","PR","PE","PI","RJ","RN","RS","RO","RR","SC","SE","TO"] %}<option value="{{uf}}">{{uf}}</option>{% endfor %}</select></label>
 <input class="input" name="cep" placeholder="CEP"></div>
 <h3>Categoria principal</h3><p class="muted">Escolha uma categoria. Escolha o segmento principal da sua loja.</p><div class="checkgrid">{% for c in categories %}<label class="check"><input type="radio" name="category_ids" value="{{c.id}}" required> {{category_icon230(c.name,c.icon)}} {{c.name}}</label>{% endfor %}</div>
 <textarea name="description" placeholder="Breve descrição do seu negócio"></textarea>

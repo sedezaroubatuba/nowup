@@ -160,3 +160,31 @@ def test_group_save_redirect_reopens_correct_form():
     )
     result = nowup_groups260._redirect(42, view_members=True)
     assert result.headers["location"].endswith("&itens260=1#agrupadores260")
+
+
+def test_simple_whatsapp_opt_in_and_public_catalog(env):
+    m, merchant, stores = env
+    store = stores[0]
+    with m.db() as conn:
+        original=conn.execute("SELECT whatsapp,simple_whatsapp144 FROM professionals WHERE id=?",(store["id"],)).fetchone()
+        conn.execute("UPDATE professionals SET whatsapp='12999999999' WHERE id=?",(store["id"],))
+        stamp=m.now_iso()
+        product=conn.execute("INSERT INTO products(professional_id,name,description,category,price_cents,available,created_at,updated_at) VALUES(?,?,?,?,?,1,?,?)",(store["id"],"Lanche teste 144","Queijo","Geral",2990,stamp,stamp)).lastrowid
+        conn.commit()
+    try:
+        with TestClient(m.app,headers={"Origin":"http://testserver"}) as visitor:
+            assert visitor.post("/painel/catalogo-simples/modo",data={"enabled":1}).status_code==401
+            assert merchant.post("/painel/catalogo-simples/modo",data={"enabled":1},follow_redirects=False).status_code==303
+            page=visitor.get("/p/"+store["slug"]+"/menu")
+            assert page.status_code==200
+            assert "Lanche teste 144" in page.text
+            assert 'data-phone="5512999999999"' in page.text
+            assert "Enviar pedido pelo WhatsApp" in page.text
+            assert 'data-native-menu' not in page.text
+            assert "simple144.js" in page.text
+            assert "simple144.js" not in visitor.get("/p/"+stores[1]["slug"]+"/menu").text
+    finally:
+        with m.db() as conn:
+            conn.execute("DELETE FROM products WHERE id=?",(product,))
+            conn.execute("UPDATE professionals SET whatsapp=?,simple_whatsapp144=? WHERE id=?",(original["whatsapp"],original["simple_whatsapp144"],store["id"]))
+            conn.commit()

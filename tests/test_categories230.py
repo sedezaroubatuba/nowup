@@ -118,11 +118,14 @@ def test_store_pagination_preserves_filters_and_reaches_all_results(env):
             c.execute('INSERT INTO professional_categories VALUES(?,?)',(pid,category))
         c.commit()
     import re
-    first=client.get('/profissionais?q=Paging238&city=Ubatuba').text
-    second=client.get('/profissionais?q=Paging238&city=Ubatuba&page=2').text
+    # This is a public shopper listing, not a merchant panel redirect.
+    with TestClient(m.app, headers={'Origin':'http://testserver'}) as visitor:
+        first=visitor.get('/profissionais?q=Paging238&city=Ubatuba').text
+        second=visitor.get('/profissionais?q=Paging238&city=Ubatuba&page=2').text
     a=set(re.findall(r'href="/p/(paging238-\d+)"',first));b=set(re.findall(r'href="/p/(paging238-\d+)"',second))
     assert len(a)==24 and len(b)==3 and not a&b
     assert 'Mais lojas' in first and 'Mais lojas' not in second
     assert 'q=Paging238' in first and 'page=2' in first
-    home=client.get('/?q=Paging238&city=Ubatuba').text
+    with TestClient(m.app, headers={'Origin':'http://testserver'}) as visitor:
+        home=visitor.get('/?q=Paging238&city=Ubatuba').text
     assert 'Continuar vendo lojas' in home and '(27)' in home
