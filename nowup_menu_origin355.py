@@ -39,7 +39,11 @@ def is_menu_host(request):
 def external_menu(request, slug):
     base = menu_origin()
     if not base:
-        base = str(request.base_url.replace(scheme='https') if os.getenv('NOWUP_HTTPS') == '1' else request.base_url).rstrip('/')
+        from nowup_app_origins import app_role
+        if app_role(request) == 'professional':
+            base = 'https://nowupbrasil.com'
+        else:
+            base = str(request.base_url.replace(scheme='https') if os.getenv('NOWUP_HTTPS') == '1' else request.base_url).rstrip('/')
     return base + '/p/' + quote(slug, safe='') + '/cardapio'
 
 

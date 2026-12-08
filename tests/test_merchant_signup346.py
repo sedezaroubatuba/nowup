@@ -14,7 +14,7 @@ def registration(env,monkeypatch):
     client=TestClient(m.app,headers={'Origin':'http://testserver'},follow_redirects=False)
     with m.db() as c:category=c.execute("SELECT id FROM categories WHERE slug!='outros-comercios' LIMIT 1").fetchone()[0]
     def payload(**kw):
-        return dict(name='Loja cadastro346',email='signup-'+secrets.token_hex(6)+'@example.com',phone='12999998888',password='password346',password_confirm='password346',accept_terms='1',business_type='store',plan='cardapio',offer_mode='catalog',city='Ubatuba',neighborhood='Centro',address='Rua cadastro 346',state='SP',**kw)
+        return dict(name='Loja cadastro346',email='signup-'+secrets.token_hex(6)+'@example.com',phone='12999998888',password='password346',password_confirm='password346',accept_terms='1',business_type='store',plan='cardapio',offer_mode='catalog',city='Ubatuba',neighborhood='Centro',address='Rua cadastro 346',state='SP',online_start528='09:00',online_end528='22:00',online_days528=list(m.DAYS),**kw)
     return m,client,payload,category
 
 

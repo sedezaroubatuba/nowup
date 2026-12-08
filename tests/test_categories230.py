@@ -36,6 +36,7 @@ def env(tmp_path_factory):
     patch.setattr(email_verification,'DB_PATH',directory/'test.db')
     patch.setattr(cms,'UPLOAD_DIR',directory/'uploads')
     (directory/'uploads').mkdir(exist_ok=True)
+    m.nowup_home210.configure(vars(m))
     for callback in m.app.router.on_startup:
         if callback.__name__!='start': callback()
     with m.db() as c:
@@ -138,3 +139,8 @@ def test_store_pagination_preserves_filters_and_reaches_all_results(env):
     assert 'q=Paging238' in first and 'page=2' in first
     home=client.get('/?q=Paging238&city=Ubatuba').text
     assert 'Continuar vendo lojas' in home and '(27)' in home
+    from bs4 import BeautifulSoup
+    from urllib.parse import urlsplit,parse_qs
+    link=next(a for a in BeautifulSoup(home,'html.parser').find_all('a',href=True) if 'Continuar vendo lojas' in a.get_text())
+    target=urlsplit(link['href']);assert target.path=='/profissionais'
+    assert parse_qs(target.query)['q']==['Paging238'] and parse_qs(target.query)['city']==['Ubatuba']

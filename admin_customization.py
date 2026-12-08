@@ -112,6 +112,12 @@ def create_secure_session(uid: int, dest: str, admin: bool=False, remember: bool
 
 @router.post("/entrar")
 def secure_login(request: Request, email: str=Form(...),password: str=Form(...),tipo: str=Form(""),remember_access: str=Form(""),remember_choice: str=Form("")):
+    from nowup_app_origins import app_role
+    role = app_role(request)
+    if role == 'professional' and tipo != 'profissional':
+        return RedirectResponse('/entrar?tipo=profissional&erro=perfil',303)
+    if role == 'customer' and tipo not in ('', 'cliente'):
+        return RedirectResponse('/entrar?tipo=cliente&erro=perfil',303)
     remember = remember_access == "1" or remember_choice != "1"
     # The generic public login is customer-only; management must be explicit.
     if not tipo:

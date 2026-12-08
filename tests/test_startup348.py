@@ -16,7 +16,7 @@ with TestClient(app.app,headers={'Origin':'http://testserver'},follow_redirects=
         stores=[dict(x) for x in c.execute('SELECT * FROM professionals ORDER BY id LIMIT 2')]
         products=[]
         for i,p in enumerate(stores):
-            c.execute("UPDATE professionals SET plan_active='ambos',is_premium=1,offer_mode='menu',admission_status='approved',blocked=0,business_status='open',business_hours='',allows_pickup=1 WHERE id=?",(p['id'],))
+            c.execute("UPDATE professionals SET plan_active='ambos',is_premium=1,offer_mode='menu',admission_status='approved',blocked=0,business_status='open',business_hours=?,allows_pickup=1 WHERE id=?",(json.dumps({day:{'enabled':True,'start':'00:00','end':'23:59'} for day in app.DAYS}),p['id']))
             c.execute('UPDATE users SET email_verified=1,password_hash=? WHERE id=?',(app.hash_password('merchant348-password'),p['user_id']))
             products.append(c.execute("INSERT INTO products(professional_id,name,price_cents,extras_mode,created_at,updated_at) VALUES(?,'Private product348',1234,'none',?,?)",(p['id'],app.now_iso(),app.now_iso())).lastrowid)
             c.execute("INSERT INTO users(role,name,email,phone,password_hash,email_verified,created_at) VALUES('customer',?,?,?, ?,1,?)",('Buyer'+str(i),'buyer348-'+str(i)+'@example.com','12999998888',app.hash_password('buyer348-password'),app.now_iso()))
@@ -27,17 +27,19 @@ with TestClient(app.app,headers={'Origin':'http://testserver'},follow_redirects=
         assert r.status_code==303 and buyers[i].cookies.get('nowup_session')
         with app.db() as c:email=c.execute('SELECT email FROM users WHERE id=?',(stores[i]['user_id'],)).fetchone()[0]
         r=owners[i].post('/entrar',data={'email':email,'password':'merchant348-password','tipo':'profissional'})
-        assert r.status_code==303 and owners[i].cookies.get('nowup_session')
+        assert r.status_code==303 and owners[i].cookies.get('nowup_merchant_session')
         r=buyers[i].post('/p/'+stores[i]['slug']+'/menu/pedido',data={'customer_name':'Forged buyer','customer_phone':'12988887777','fulfillment_type':'pickup','cart_json':json.dumps([{'id':products[i],'quantity':1}]),'request_key':'startup348-order-'+str(i)})
         assert r.status_code==303,r.text
         target=r.headers['location']
         own=buyers[i].get(target);assert 'Private product348' in own.text
         assert 'Private product348' not in buyers[1-i].get(target).text
-        assert 'Private product348' in owners[i].get(target).text
-        assert 'Private product348' not in owners[1-i].get(target).text
+        merchant_target=target+('&' if '?' in target else '?')+'lojista=1'
+        assert 'Private product348' in owners[i].get(merchant_target).text
+        assert 'Private product348' not in owners[1-i].get(merchant_target).text
         with app.db() as c:order=c.execute('SELECT * FROM orders ORDER BY id DESC LIMIT 1').fetchone();oid=order['id'];assert order['customer_name']=='Buyer'+str(i)
         assert buyers[1-i].get('/pedidos/'+str(oid)+'/conversa').status_code in (401,403,404)
-        assert owners[1-i].get('/pedidos/'+str(oid)+'/conversa').status_code in (401,403,404)
+        assert owners[1-i].get('/pedidos/'+str(oid)+'/conversa?lojista=1').status_code in (401,403,404)
+        assert owners[i].get('/pedidos/'+str(oid)+'/conversa?lojista=1').status_code==200
         assert buyers[i].get('/pedidos/'+str(oid)+'/conversa').status_code==200
     print('Full startup; ten public pages; real login; two buyers and two merchants; order privacy and chat isolation passed.')
 '''
