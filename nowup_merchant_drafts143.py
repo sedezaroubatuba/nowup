@@ -7,11 +7,20 @@ from decimal import Decimal
 from fastapi import Request, Form, File, UploadFile, HTTPException
 from fastapi.responses import RedirectResponse
 
+PLAN_TYPES = ('simple', 'showcase', 'complete')
+PLAN_LABELS = {'simple':'Cardápio Simples Lojista', 'showcase':'Cardápio Simples + Vitrine', 'complete':'NowUp Completo'}
+
+def validate_plan(plan_kind):
+    if plan_kind not in PLAN_TYPES:raise HTTPException(400,'Tipo de loja inválido.')
+    return plan_kind
+
 def migrate(conn):
     conn.execute("""CREATE TABLE IF NOT EXISTS merchant_drafts143 (
       id TEXT PRIMARY KEY, owner_user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
       name TEXT NOT NULL, phone TEXT NOT NULL, description TEXT NOT NULL DEFAULT '',
-      display_mode TEXT NOT NULL DEFAULT 'catalog', created_at TEXT NOT NULL)""")
+      display_mode TEXT NOT NULL DEFAULT 'catalog', plan_kind TEXT NOT NULL DEFAULT 'simple', created_at TEXT NOT NULL)""")
+    if "plan_kind" not in {r["name"] for r in conn.execute("PRAGMA table_info(merchant_drafts143)").fetchall()}:
+        conn.execute("ALTER TABLE merchant_drafts143 ADD COLUMN plan_kind TEXT NOT NULL DEFAULT 'simple'")
     conn.execute("""CREATE TABLE IF NOT EXISTS merchant_draft_products143 (
       id TEXT PRIMARY KEY, draft_id TEXT NOT NULL REFERENCES merchant_drafts143(id) ON DELETE CASCADE,
       name TEXT NOT NULL, price_cents INTEGER NOT NULL, unit TEXT NOT NULL DEFAULT 'unit',
@@ -52,18 +61,19 @@ def install(g):
         try:
             principal=conn.execute("SELECT display_name,slug FROM professionals WHERE user_id=?",(owner,)).fetchone()
             rows=conn.execute("SELECT * FROM merchant_drafts143 WHERE owner_user_id=? ORDER BY created_at DESC",(owner,)).fetchall()
-            return templates.TemplateResponse("merchant_drafts143.html",{"request":request,"primary":principal,"drafts":rows},headers=headers)
+            return templates.TemplateResponse("merchant_drafts143.html",{"request":request,"primary":principal,"drafts":rows,"plan_labels":PLAN_LABELS},headers=headers)
         finally:conn.close()
 
     @app.post(base)
-    def create(request:Request,name:str=Form(...),phone:str=Form(...),display_mode:str=Form("catalog")):
+    def create(request:Request,name:str=Form(...),phone:str=Form(...),display_mode:str=Form("catalog"),plan_kind:str=Form("simple")):
+        plan_kind=validate_plan(plan_kind)
         owner=uid(request); clean=name.strip()[:120]; number=g["normalize_phone"](phone)
         if not clean or not number or display_mode not in ("profile","gallery","catalog"):raise HTTPException(400,"Informe nome, WhatsApp e modo válidos.")
         conn=db()
         try:
             if not conn.execute("SELECT 1 FROM professionals WHERE user_id=?",(owner,)).fetchone():raise HTTPException(403)
             draft_id=secrets.token_urlsafe(18)
-            conn.execute("INSERT INTO merchant_drafts143(id,owner_user_id,name,phone,display_mode,created_at) VALUES(?,?,?,?,?,?)",(draft_id,owner,clean,"55"+number,display_mode,g["now_iso"]()))
+            conn.execute("INSERT INTO merchant_drafts143(id,owner_user_id,name,phone,display_mode,plan_kind,created_at) VALUES(?,?,?,?,?,?,?)",(draft_id,owner,clean,"55"+number,display_mode,plan_kind,g["now_iso"]()))
             conn.commit()
         finally:conn.close()
         return RedirectResponse(base+"/"+draft_id,303,headers=headers)
@@ -74,17 +84,18 @@ def install(g):
         try:
             draft=owned(conn,owner,draft_id)
             products=conn.execute("SELECT * FROM merchant_draft_products143 WHERE draft_id=? ORDER BY category,subcategory,created_at",(draft_id,)).fetchall()
-            return templates.TemplateResponse("merchant_draft_editor143.html",{"request":request,"draft":draft,"products":products,"preview":bool(preview)},headers=headers)
+            return templates.TemplateResponse("merchant_draft_editor143.html",{"request":request,"draft":draft,"products":products,"preview":bool(preview),"plan_labels":PLAN_LABELS},headers=headers)
         finally:conn.close()
 
     @app.post(base+"/{draft_id}/perfil")
-    def profile(request:Request,draft_id:str,name:str=Form(...),phone:str=Form(...),display_mode:str=Form(...),description:str=Form("")):
+    def profile(request:Request,draft_id:str,name:str=Form(...),phone:str=Form(...),display_mode:str=Form(...),description:str=Form(""),plan_kind:str=Form("simple")):
+        plan_kind=validate_plan(plan_kind)
         owner=uid(request); number=g["normalize_phone"](phone); clean=name.strip()[:120]
         if not number or not clean or display_mode not in ("profile","gallery","catalog"):raise HTTPException(400,"Dados inválidos.")
         conn=db()
         try:
             owned(conn,owner,draft_id)
-            conn.execute("UPDATE merchant_drafts143 SET name=?,phone=?,display_mode=?,description=? WHERE id=? AND owner_user_id=?",(clean,"55"+number,display_mode,description.strip()[:1200],draft_id,owner));conn.commit()
+            conn.execute("UPDATE merchant_drafts143 SET name=?,phone=?,display_mode=?,description=?,plan_kind=? WHERE id=? AND owner_user_id=?",(clean,"55"+number,display_mode,description.strip()[:1200],plan_kind,draft_id,owner));conn.commit()
         finally:conn.close()
         return RedirectResponse(base+"/"+draft_id,303,headers=headers)
 
