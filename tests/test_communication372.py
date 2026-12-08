@@ -8,6 +8,7 @@ import nowup_admin227 as adm
 @pytest.fixture
 def communication(checkout,monkeypatch):
     m,client,*_=checkout
+    m.nowup_home210.configure(vars(m))
     monkeypatch.setenv('NOWUP_COMMUNICATION_WORKER','0')
     monkeypatch.setattr(adm,'G',dict(vars(m)));adm.initialize();monkeypatch.setattr(comm,'G',dict(vars(m)));comm.initialize()
     with m.db() as c:

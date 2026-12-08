@@ -16,7 +16,7 @@ with TestClient(app.app,headers={'Origin':'http://testserver'},follow_redirects=
         stores=[dict(x) for x in c.execute('SELECT * FROM professionals ORDER BY id LIMIT 2')]
         products=[]
         for i,p in enumerate(stores):
-            c.execute("UPDATE professionals SET plan_active='ambos',is_premium=1,offer_mode='menu',admission_status='approved',blocked=0,business_status='open',business_hours='',allows_pickup=1 WHERE id=?",(p['id'],))
+            c.execute("UPDATE professionals SET plan_active='ambos',is_premium=1,offer_mode='menu',admission_status='approved',blocked=0,business_status='open',business_hours=?,allows_pickup=1 WHERE id=?",(json.dumps({day:{'enabled':True,'start':'00:00','end':'23:59'} for day in app.DAYS}),p['id']))
             c.execute('UPDATE users SET email_verified=1,password_hash=? WHERE id=?',(app.hash_password('merchant348-password'),p['user_id']))
             products.append(c.execute("INSERT INTO products(professional_id,name,price_cents,extras_mode,created_at,updated_at) VALUES(?,'Private product348',1234,'none',?,?)",(p['id'],app.now_iso(),app.now_iso())).lastrowid)
             c.execute("INSERT INTO users(role,name,email,phone,password_hash,email_verified,created_at) VALUES('customer',?,?,?, ?,1,?)",('Buyer'+str(i),'buyer348-'+str(i)+'@example.com','12999998888',app.hash_password('buyer348-password'),app.now_iso()))

@@ -348,6 +348,7 @@ def context(request: Request, **kwargs):
     conn.close()
     return {
         "request": request,
+        "pwa_role_origin": __import__("nowup_app_origins").app_role(request),
         "user": current_user(request),
         "categories": cats,
         "banners": banners,

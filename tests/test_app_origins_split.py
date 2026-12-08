@@ -64,3 +64,36 @@ def test_two_live_logins_and_independent_logout(setup345):
     assert browser.post('/sair').status_code==303
     assert browser.get('/sessao420?tipo=profissional').json()['role']=='professional'
     assert not browser.get('/sessao420').json()['authenticated']
+
+def test_real_dedicated_hosts_share_database_not_cookies(setup345,monkeypatch):
+    from fastapi.testclient import TestClient
+    main,(a,b),_=setup345
+    monkeypatch.setenv('NOWUP_SPLIT_PWA_ORIGINS','1')
+    monkeypatch.setenv('NOWUP_HTTPS','1')
+    monkeypatch.setenv('NOWUP_PUBLIC_ORIGIN','https://nowupbrasil.com')
+    buyer_host='https://cliente.nowupbrasil.com'
+    owner_host='https://lojista.nowupbrasil.com'
+    with main.db() as c:
+        owner=c.execute('SELECT email FROM users WHERE id=?',(a['user_id'],)).fetchone()[0]
+        c.execute('UPDATE users SET password_hash=?,email_verified=1 WHERE id=?',(main.hash_password('split-host-password'),a['user_id']))
+    with TestClient(main.app,base_url=buyer_host,follow_redirects=False) as browser:
+        assert browser.get(owner_host+'/').headers['location']=='/app/lojista'
+        assert browser.get(owner_host+'/app/lojista').headers['location']=='/entrar?tipo=profissional'
+        assert browser.get(buyer_host+'/entrar').headers['location']=='/entrar?tipo=cliente'
+        assert 'nowup-lojista.webmanifest' in browser.get(owner_host+'/entrar?tipo=profissional').text
+        assert 'nowup.webmanifest' in browser.get(buyer_host+'/entrar?tipo=cliente').text
+        assert browser.post(buyer_host+'/entrar',headers={'Origin':buyer_host},data={'email':'shared345@example.com','password':'market-password345','tipo':'cliente'}).status_code==303
+        assert browser.post(owner_host+'/entrar',headers={'Origin':owner_host},data={'email':owner,'password':'split-host-password','tipo':'profissional'}).status_code==303
+        for _ in range(3):
+            assert browser.get(buyer_host+'/sessao420').json()['role']=='customer'
+            assert browser.get(owner_host+'/sessao420').json()['role']=='professional'
+            assert browser.get(owner_host+'/app/lojista').headers['location']=='/painel'
+            assert browser.get(buyer_host+'/app').headers['location']=='/'
+        assert browser.post(owner_host+'/painel/sair',headers={'Origin':buyer_host}).status_code==403
+        assert browser.post(owner_host+'/painel/sair',headers={'Origin':owner_host}).status_code==303
+        assert browser.get(buyer_host+'/sessao420').json()['role']=='customer'
+        assert not browser.get(owner_host+'/sessao420').json()['authenticated']
+        assert browser.post(owner_host+'/entrar',headers={'Origin':owner_host},data={'email':owner,'password':'split-host-password','tipo':'profissional'}).status_code==303
+        assert browser.post(buyer_host+'/sair',headers={'Origin':buyer_host}).status_code==303
+        assert not browser.get(buyer_host+'/sessao420').json()['authenticated']
+        assert browser.get(owner_host+'/sessao420').json()['role']=='professional'

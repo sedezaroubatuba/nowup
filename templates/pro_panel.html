@@ -25,7 +25,7 @@ body.professional-area .pro-dashboard .v60-top .merchant-profile-link{white-spac
 body.fashion-store385 :is(a[href="#lanches-refeicoes322"],a[href="#combos-loja"],a[href="#adicionais"],a[href="#produtos-peso370"],#lanches-refeicoes322,#combos-loja,#peso-loja,#adicionais){display:none!important}body.fashion-store385 [data-fashion-form385] label{min-width:0}body.fashion-store385 [data-fashion-form385] input:not([type=checkbox]),body.fashion-store385 [data-fashion-form385] select{width:100%;box-sizing:border-box}body.fashion-store385 [data-fashion-form385] textarea{width:100%;min-height:80px}body.fashion-store385 [data-fashion-form385] .full{grid-column:1/-1}</style>
 
 <div class="container dashboard pro-dashboard" data-panel-day="{{today_day}}" data-merchant228>
-<header class="v60-top"><button class="btn" type="button" data-pro-menu-toggle aria-expanded="false" aria-controls="pro-edit-menu" aria-label="Abrir menu">☰</button><div><b>{{pro.display_name}}</b><small><a href="#horarios" data-nav198>{{shop_status.label}}</a></small></div><a class="btn soft merchant-profile-link" href="/p/{{pro.slug}}" rel="noopener" aria-label="Ver meu perfil público na NowUp">↗ Ver minha loja</a><a class="nu427-settings" href="#ajustes-loja" data-nav198 aria-label="Configurações da loja">⚙</a></header>
+<header class="v60-top"><button class="btn" type="button" data-pro-menu-toggle aria-expanded="false" aria-controls="pro-edit-menu" aria-label="Abrir menu">☰</button><div><b>{{pro.display_name}}</b><small><a href="#horarios" data-nav198>{{shop_status.label}}</a></small></div><a class="btn soft merchant-profile-link" href="{{'https://nowupbrasil.com' if pwa_role_origin|default('') == 'professional' else ''}}/p/{{pro.slug}}" target="_blank" rel="noopener" aria-label="Ver meu perfil público na NowUp">↗ Ver minha loja</a><a class="nu427-settings" href="#ajustes-loja" data-nav198 aria-label="Configurações da loja">⚙</a></header>
 <button class="v60-shade" type="button" data-close-pro-menu aria-label="Fechar menu" hidden></button>
 <aside class="sidebar pro-sidebar" id="pro-edit-menu" aria-label="Menu da loja">
 <a class="mk228-brand" href="#inicio" data-nav198><img src="/static/nowup-logo185.png?v=196" alt="NowUp Brasil"></a>
@@ -57,7 +57,7 @@ body.fashion-store385 :is(a[href="#lanches-refeicoes322"],a[href="#combos-loja"]
 <a href="#publicar" data-nav198>＋ Publicações</a>
 <a href="#avisos-aparelho" data-nav198>♧ Avisos neste aparelho</a>
 </details>
-<a href="/p/{{pro.slug}}" rel="noopener">↗ Ver minha loja</a>
+<a href="{{'https://nowupbrasil.com' if pwa_role_origin|default('') == 'professional' else ''}}/p/{{pro.slug}}" target="_blank" rel="noopener">↗ Ver minha loja</a>
 <form action="/painel/sair" method="post"><button class="btn danger">Sair</button></form></aside>
 <main>
 <p class="nu531-connection" data-connection531 role="status" aria-live="polite" hidden></p>
@@ -85,7 +85,7 @@ await copy();status.textContent+=' Você também pode tocar em WhatsApp.';
 });
 })();
 </script></div>{% endif %}
-<a class="nu221-store-link" href="/p/{{pro.slug}}" rel="noopener">↗ Ver minha loja</a><p class="nu221-store-hint">Veja como o cliente vê sua loja.</p>
+<a class="nu221-store-link" href="{{'https://nowupbrasil.com' if pwa_role_origin|default('') == 'professional' else ''}}/p/{{pro.slug}}" target="_blank" rel="noopener">↗ Ver minha loja</a><p class="nu221-store-hint">Veja como o cliente vê sua loja.</p>
 <nav class="nu198-grid" aria-label="Acessos principais da loja"><a class="nu198-tile" href="/painel/caixa"><span aria-hidden="true">▣</span>Abrir / fechar caixa</a><a class="nu198-tile" href="/painel/checkout"><span aria-hidden="true">▣</span>Sistema checkout</a><a class="nu198-tile" href="#tutoriais395" data-nav198><span aria-hidden="true">📘</span>Tutoriais</a><a class="nu198-tile" href="#produtos-peso370" data-nav198><span aria-hidden="true">⚖</span>Produtos por peso</a>
 <a class="nu198-tile" href="#pedidos-ativos" data-nav198><span aria-hidden="true">▤</span>Pedidos</a>
 <a class="nu198-tile" href="#produtos-loja" data-nav198><span aria-hidden="true">▦</span>Produtos</a><a class="nu198-tile" href="#lanches-refeicoes322" data-nav198><span aria-hidden="true">🍔</span>Lanches e refeições</a><a class="nu198-tile" href="#combos-loja" data-nav198><span aria-hidden="true">🍻</span>Cadastrar combo</a>
@@ -104,7 +104,7 @@ await copy();status.textContent+=' Você também pode tocar em WhatsApp.';
 <section id="whatsapp" class="sales109">{% set sale_channel='delivery' %}{% include 'sales109.html' %}</section>
 <script src="/static/sales109.js?v=110" defer></script>
 
-<nav class="merchant-shortcuts" aria-label="Acesso rápido da loja"><a class="btn soft" href="/p/{{pro.slug}}" rel="noopener">↗ Ver minha loja</a><a class="btn soft" href="#relatorios">📈 Ver relatórios</a><a class="btn soft" href="#ajustes-loja">⚙️ Configurações</a></nav>
+<nav class="merchant-shortcuts" aria-label="Acesso rápido da loja"><a class="btn soft" href="{{'https://nowupbrasil.com' if pwa_role_origin|default('') == 'professional' else ''}}/p/{{pro.slug}}" target="_blank" rel="noopener">↗ Ver minha loja</a><a class="btn soft" href="#relatorios">📈 Ver relatórios</a><a class="btn soft" href="#ajustes-loja">⚙️ Configurações</a></nav>
 {% if pro.admission_status=='pending' %}<div class="alert">Seu cadastro está em análise pelo ADM. Você pode preparar seu painel, mas a loja ainda não aparece aos clientes.</div>{% elif pro.admission_status=='rejected' %}<div class="alert danger">Seu cadastro não foi aprovado.{% if pro.admission_reason %} {{pro.admission_reason}}{% endif %} Entre em contato com o NowUp para esclarecer informações.</div>{% endif %}
 {% if request.query_params.get('ok') %}<div class="alert success">Alterações salvas com sucesso.</div>{% endif %}
 {% if request.query_params.get('erro')=='limite-promocoes' %}<div class="alert">Você já atingiu o limite de 3 produtos em promoção. Retire um destaque antes de adicionar outro.</div>{% endif %}
@@ -127,8 +127,8 @@ await copy();status.textContent+=' Você também pode tocar em WhatsApp.';
 </div>
 <div class="row">
 <a class="btn soft" href="#perfil">✏️ Editar perfil</a>
-<a class="btn primary" href="/p/{{pro.slug}}">Ver minha loja</a>
-<button class="btn soft" type="button" data-copy-profile data-profile-url="{{external_menu355(request,pro.slug) if pro.plan_active in ['cardapio','completo'] else '/p/'+pro.slug}}">🔗 Copiar link</button>
+<a class="btn primary" href="{{'https://nowupbrasil.com' if pwa_role_origin|default('') == 'professional' else ''}}/p/{{pro.slug}}" target="_blank">Ver minha loja</a>
+<button class="btn soft" type="button" data-copy-profile data-profile-url="{{external_menu355(request,pro.slug) if pro.plan_active in ['cardapio','completo'] else (('https://nowupbrasil.com' if pwa_role_origin|default('') == 'professional' else '')+'/p/'+pro.slug)}}">🔗 Copiar link</button>
 </div>
 </section>
 <section class="stats pro-stats" id="estatisticas">
@@ -179,7 +179,7 @@ await copy();status.textContent+=' Você também pode tocar em WhatsApp.';
 <span class="kicker">Venda pelo NowUp</span>
 <h2>{{'Meu catálogo' if pro.offer_mode=='catalog' else 'Meu cardápio'}}</h2>
 </div>
-<a class="btn soft" href="{{external_menu355(request,pro.slug) if pro.plan_active in ['cardapio','completo'] else '/p/'+pro.slug+'/menu'}}">Ver {{'catálogo' if pro.offer_mode=='catalog' else 'cardápio'}} público</a>
+<a class="btn soft" href="{{external_menu355(request,pro.slug) if pro.plan_active in ['cardapio','completo'] else (('https://nowupbrasil.com' if pwa_role_origin|default('') == 'professional' else '')+'/p/'+pro.slug+'/menu')}}">Ver {{'catálogo' if pro.offer_mode=='catalog' else 'cardápio'}} público</a>
 </div>
 <p class="muted">Cadastre categorias e produtos. O cliente monta o carrinho e envia o pedido pelo NowUp.</p>
 
@@ -471,7 +471,7 @@ await copy();status.textContent+=' Você também pode tocar em WhatsApp.';
 {% if pro.is_premium and pro.offer_mode in ["menu","catalog"] %}<a class="nu528-card" href="#exibicao-produtos" data-nav198><span class="nu528-icon" aria-hidden="true">▦</span><span><b>Exibição dos produtos</b><small>Formato do carrossel e catálogo</small></span><span aria-hidden="true">›</span></a>
 {% endif %}{% if pro.is_premium and pro.offer_mode in ["menu","catalog"] %}<a class="nu528-card" href="#categorias-loja" data-nav198><span class="nu528-icon" aria-hidden="true">▤</span><span><b>Organização do catálogo</b><small>Posições de categorias</small></span><span aria-hidden="true">›</span></a>
 {% endif %}{% if pro.featured or pro.in_slider %}<a class="nu528-card" href="#publicidade" data-nav198><span class="nu528-icon" aria-hidden="true">◇</span><span><b>Imagens de divulgação</b><small>Destaques e slides liberados</small></span><span aria-hidden="true">›</span></a>
-{% endif %}<a class="nu528-card" href="/p/{{pro.slug}}" data-nav198><span class="nu528-icon" aria-hidden="true">↗</span><span><b>Ver minha loja</b><small>Visualize a loja pública</small></span><span aria-hidden="true">›</span></a>
+{% endif %}<a class="nu528-card" href="{{'https://nowupbrasil.com' if pwa_role_origin|default('') == 'professional' else ''}}/p/{{pro.slug}}" target="_blank" data-nav198><span class="nu528-icon" aria-hidden="true">↗</span><span><b>Ver minha loja</b><small>Visualize a loja pública</small></span><span aria-hidden="true">›</span></a>
 </nav></section>
 <section class="panel" id="perfil"><a class="nu528-back" data-profile-back528 href="#perfil" hidden>‹ Voltar</a>
 <details class="nu427-config" id="som-ajuda427"><summary>Som, avisos e orientações</summary><button class="btn soft" type="button" data-open-sound427>Opções da campainha</button><button class="btn soft" type="button" data-open-stock427>Rever lembrete de estoque</button><a class="btn v61-bell" href="#notificacoes" aria-label="Notificações">🔔<span class="v61-badge" data-notification-badge hidden>0</span></a><p>Confira o estoque e a disponibilidade antes de abrir a loja. O QR Code Pix aparece ao finalizar o pedido; confirme o recebimento no banco antes de iniciar o preparo. Se cancelar um pedido pago, devolva o valor pelo aplicativo do banco.</p><p>Pedidos da Vitrine e do link do Cardápio têm filas separadas. Os totais incluem pedidos em andamento, excluem cancelados e recusados e podem conter pedidos abertos de outros dias.</p></details>
@@ -487,7 +487,7 @@ await copy();status.textContent+=' Você também pode tocar em WhatsApp.';
 <div class="section-title">
 <div>
 <span class="kicker">Todas as configurações da loja</span>
-<h2>Perfil da loja</h2><a class="btn soft" href="/p/{{pro.slug}}" rel="noopener">↗ Ver minha loja</a><a class="btn soft" href="/painel/banners">🖼 Slides da loja</a>
+<h2>Perfil da loja</h2><a class="btn soft" href="{{'https://nowupbrasil.com' if pwa_role_origin|default('') == 'professional' else ''}}/p/{{pro.slug}}" target="_blank" rel="noopener">↗ Ver minha loja</a><a class="btn soft" href="/painel/banners">🖼 Slides da loja</a>
 </div>
 <span class="edit-chip">✏️ Editar tudo</span>
 </div>
@@ -544,7 +544,7 @@ await copy();status.textContent+=' Você também pode tocar em WhatsApp.';
 </label>
 <div class="row">
 <button class="btn primary">Salvar dados do perfil</button>
-<a class="btn soft" href="/p/{{pro.slug}}">Ver minha loja</a>
+<a class="btn soft" href="{{'https://nowupbrasil.com' if pwa_role_origin|default('') == 'professional' else ''}}/p/{{pro.slug}}" target="_blank">Ver minha loja</a>
 </div>
 </form>
 <div class="nu-store-config-groups">
@@ -586,7 +586,7 @@ await copy();status.textContent+=' Você também pode tocar em WhatsApp.';
 <label>Imagem da capa<input class="input" type="file" name="cover" accept="image/*" data-preview250="{% if pro.cover_filename %}/uploads/{{pro.cover_filename}}{% endif %}">
 </label>
 <button class="btn primary">Salvar foto e capa</button>
-<a class="btn soft" href="/p/{{pro.slug}}">Ver minha loja</a>
+<a class="btn soft" href="{{'https://nowupbrasil.com' if pwa_role_origin|default('') == 'professional' else ''}}/p/{{pro.slug}}" target="_blank">Ver minha loja</a>
 </form>
 <div class="row image-remove-actions">{% if pro.avatar_filename %}<form action="/painel/identidade/perfil/excluir" method="post" data-confirm-delete>
 <button class="btn danger tiny">Excluir foto de perfil</button>
