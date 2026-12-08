@@ -667,6 +667,7 @@ def init_db():
     ensure_column(conn, "orders", "cancellation_reason", "TEXT NOT NULL DEFAULT ''")
     conn.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_orders_tracking_token ON orders(tracking_token) WHERE tracking_token!=''")
     ensure_column(conn, "professionals", "order_receive_mode", "TEXT NOT NULL DEFAULT 'hybrid'")
+    ensure_column(conn, "professionals", "simple_whatsapp144", "INTEGER NOT NULL DEFAULT 0")
     ensure_column(conn, "orders", "receive_mode", "TEXT NOT NULL DEFAULT 'panel'")
     ensure_column(conn, "professionals", "delivery_fee_cents", "INTEGER NOT NULL DEFAULT 0")
     ensure_column(conn, "professionals", "minimum_order_cents", "INTEGER NOT NULL DEFAULT 0")
@@ -1168,6 +1169,9 @@ def native_menu(request: Request, slug: str):
         product_options.setdefault(row["product_id"],[]).append(row)
     conn.execute("UPDATE professionals SET menu_clicks=menu_clicks+1 WHERE id=?",(p["id"],))
     conn.execute("INSERT INTO analytics_events(professional_id,event_type,created_at) VALUES(?,?,?)",(p["id"],"menu_click",now_iso())); conn.commit()
+    if p["simple_whatsapp144"]:
+        from nowup_simple144 import storefront
+        return storefront(request, conn, p, templates, shop_status, order_whatsapp_number)
     product_groups,delivery_zones=menu_rules89(conn,p["id"]); conn.close()
     status=shop_status(p)
     signed_in=current_user(request)
@@ -1237,6 +1241,7 @@ def native_menu_order(request: Request, slug: str, customer_name: str=Form(...),
         lock255=" FOR UPDATE" if getattr(conn,'dialect','sqlite')=='postgres' else ""
         p=conn.execute("SELECT * FROM professionals WHERE id=? AND blocked=0 AND admission_status='approved' AND plan_active IN ('cardapio','ambos') AND EXISTS(SELECT 1 FROM users owner255 WHERE owner255.id=professionals.user_id AND owner255.is_active=1)"+lock255,(p['id'],)).fetchone()
         if not p:raise HTTPException(409,"Esta loja não está recebendo pedidos. Revise seu carrinho.")
+        if p["simple_whatsapp144"]:raise HTTPException(409,"Esta loja atende diretamente pelo WhatsApp. Abra o catálogo novamente.")
         if fulfillment_type not in ('delivery','pickup'):raise HTTPException(400,"Escolha entrega ou retirada.")
         if payment_method not in ('pix','cash','credit','debit','on_delivery'):raise HTTPException(400,"Escolha uma forma de pagamento válida.")
         if not shop_status(p)["open"]: conn.close(); return RedirectResponse(f"/p/{slug}/menu?fechado=1",303)
@@ -3081,3 +3086,7 @@ nowup_groups260.register(app, db, require_user, require_premium_catalog, save_im
 
 # V261: category > subcategory navigation and optional product assignment.
 nowup_subcategories261.register(app, db, require_user, require_premium_catalog, now_iso)
+
+
+import nowup_simple144
+nowup_simple144.register(app, db, require_user, order_whatsapp_number)

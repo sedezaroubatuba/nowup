@@ -22,6 +22,7 @@ body.professional-area .pro-dashboard .v60-top .merchant-profile-link{white-spac
 <button type="button" class="btn soft" data-close-pro-menu>✕ Fechar</button>
 <div class="mk228-store"><span>{{pro.display_name[:1]|upper}}</span><div><b>{{pro.display_name}}</b><small>{{pro.city}}</small></div></div>
 <h2>Menu da loja</h2>
+{% if pro.is_premium and pro.plan_active in ["cardapio","ambos"] %}<form method="post" action="/painel/catalogo-simples/modo"><input type="hidden" name="enabled" value="{{0 if pro.simple_whatsapp144 else 1}}"><button class="btn soft" type="submit">{{"Desativar" if pro.simple_whatsapp144 else "Ativar"}} catálogo simples WhatsApp</button></form>{% endif %}
 <a href="#inicio" data-nav198>⌂ Início</a>
 <a href="#pedidos-ativos" data-nav198>▤ Sala de pedidos</a>
 <a href="#produtos-loja" data-nav198>▦ Produtos</a>
