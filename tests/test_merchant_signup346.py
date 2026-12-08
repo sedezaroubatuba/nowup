@@ -14,8 +14,16 @@ def registration(env,monkeypatch):
     client=TestClient(m.app,headers={'Origin':'http://testserver'},follow_redirects=False)
     with m.db() as c:category=c.execute("SELECT id FROM categories WHERE slug!='outros-comercios' LIMIT 1").fetchone()[0]
     def payload(**kw):
-        return dict(name='Loja cadastro346',email='signup-'+secrets.token_hex(6)+'@example.com',phone='12999998888',password='password346',password_confirm='password346',accept_terms='1',business_type='store',plan='cardapio',offer_mode='catalog',city='Ubatuba',neighborhood='Centro',address='Rua cadastro 346',state='SP',**kw)
+        return dict(name='Loja cadastro346',email='signup-'+secrets.token_hex(6)+'@example.com',phone='12999998888',password='password346',password_confirm='password346',accept_terms='1',business_type='store',plan='cardapio',offer_mode='catalog',city='Ubatuba',neighborhood='Centro',address='Rua cadastro 346',state='SP',online_start528='08:00',online_end528='23:59',online_days528=list(m.DAYS),**kw)
     return m,client,payload,category
+
+
+def test_registration_requires_online_hours(registration):
+    m,client,payload,_=registration
+    data=payload();data.pop('online_days528')
+    response=client.post('/cadastro/profissional',data=data)
+    assert response.status_code==303 and 'erro=horarios' in response.headers['location']
+    assert registered(m,data['email']) is None
 
 
 def send(client,data,**kw):return client.post('/cadastro/profissional',data=data,**kw)
