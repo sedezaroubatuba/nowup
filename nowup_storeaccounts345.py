@@ -46,7 +46,10 @@ def merchant_entry(request):
 
 def identity(g,request):
     merchant_token = request.cookies.get(MERCHANT_SESSION_COOKIE)
-    if merchant_token and merchant_entry(request):
+    from nowup_app_origins import app_role
+    if app_role(request) == 'professional':
+        return merchant_token, 0, MERCHANT_SESSION_COOKIE, '/'
+    if merchant_token and merchant_entry(request) and app_role(request) != 'customer':
         return merchant_token, 0, MERCHANT_SESSION_COOKIE, '/'
     p=request_store(g,request)
     return (request.cookies.get(cookie_name(p)),p['id'],cookie_name(p),cookie_path(p).rstrip('/')) if p else (request.cookies.get('nowup_session'),0,'nowup_session','/')

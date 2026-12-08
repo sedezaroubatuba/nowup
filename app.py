@@ -55,6 +55,8 @@ app = FastAPI(title="NowUp", version="1.0.0", docs_url=None, redoc_url=None, ope
 from nowup_seo447 import install as install_seo447
 install_seo447(app)
 app.add_middleware(RequestLimit308)
+from nowup_app_origins import install as install_app_origins
+install_app_origins(app)
 from nowup_feedback270 import install as install_feedback270
 install_feedback270(app)
 app.include_router(admin_customization_router)

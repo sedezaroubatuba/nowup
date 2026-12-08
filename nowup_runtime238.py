@@ -28,6 +28,11 @@ def mutation_origin_allowed(request):
     from nowup_menu_origin355 import is_menu_host, menu_origin
     if is_menu_host(request):
         target = menu_origin()
+    from nowup_app_origins import app_origin
+    dedicated = app_origin(request)
+    if dedicated:
+        source = request.headers.get('origin', request.headers.get('referer', ''))
+        return origin_tuple(source) == origin_tuple(dedicated)
     expected = origin_tuple(target)
     # Fetch Metadata is set by the browser. A request from this exact public
     # origin remains valid when the canonical domain differs (custom domain).
