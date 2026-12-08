@@ -61,3 +61,27 @@ def test_cardapio_burst_antispam(channel):
         codes.append(client.post('/p/'+slug+'/menu/whatsapp',data={**data,'request_key':'audit444-spam-'+str(i).zfill(8)}).status_code)
     assert codes==[200]*5+[429]
     with m.db() as c:assert c.execute('SELECT COUNT(*) FROM orders').fetchone()[0]==5
+
+
+def test_revision_schema_concurrent_migration_keeps_existing_orders(tmp_path):
+    import sqlite3
+    from concurrent.futures import ThreadPoolExecutor
+    from nowup_review127 import initialize
+    path=tmp_path/'legacy-revisions.db'
+    with sqlite3.connect(path) as conn:
+        conn.execute("CREATE TABLE order_revisions(id INTEGER PRIMARY KEY AUTOINCREMENT,order_id INTEGER NOT NULL,items_json TEXT NOT NULL,total_cents INTEGER NOT NULL,state TEXT NOT NULL DEFAULT 'pending',message TEXT NOT NULL DEFAULT '',created_at TEXT NOT NULL)")
+        conn.execute("INSERT INTO order_revisions(order_id,items_json,total_cents,created_at) VALUES(1,'[]',300,'test')")
+    def migrate(_):
+        conn=sqlite3.connect(path,timeout=15)
+        conn.row_factory=sqlite3.Row
+        try:
+            initialize(conn)
+            conn.commit()
+            return conn.execute('SELECT total_cents,delivery_json424 FROM order_revisions WHERE order_id=1').fetchone()[:]
+        finally:
+            conn.close()
+    with ThreadPoolExecutor(max_workers=12) as pool:
+        assert list(pool.map(migrate,range(36)))==[(300,'{}')]*36
+    with sqlite3.connect(path) as conn:
+        assert [row[1] for row in conn.execute('PRAGMA table_info(order_revisions)')].count('delivery_json424')==1
+        assert conn.execute('SELECT COUNT(*) FROM order_revisions').fetchone()[0]==1
