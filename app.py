@@ -1,4 +1,5 @@
 from __future__ import annotations
+import nowup_pix_accept
 import nowup_categories230
 import nowup_included195
 import nowup_groups260
@@ -1351,7 +1352,8 @@ def expire_hybrid_orders(conn, *, order_id=None, professional_id=None):
             conn.execute("INSERT INTO order_status_history(order_id,status,created_at) VALUES(?,?,?)",(row['id'],'whatsapp',stamp))
 
 def tracked_order(conn, token: str):
-    return conn.execute("""SELECT o.*,p.display_name,p.slug,p.whatsapp,p.prep_minutes,p.pix_key
+    return conn.execute("""SELECT o.*,p.display_name,p.slug,p.whatsapp,p.prep_minutes,p.city AS merchant_city,
+      CASE WHEN o.payment_method='pix' AND o.status IN ('confirmed','preparing','ready','out_for_delivery') THEN p.pix_key ELSE '' END AS pix_key
       FROM orders o JOIN professionals p ON p.id=o.professional_id
       WHERE o.tracking_token=?""",(token,)).fetchone()
 
@@ -1389,7 +1391,8 @@ def order_tracking(request: Request, token: str):
     history=conn.execute("SELECT * FROM order_status_history WHERE order_id=? ORDER BY id",(order["id"],)).fetchall(); conn.close()
     viewer=current_user(request)
     clear_cart200=bool(viewer and viewer['id']==order['customer_id'] and request.cookies.get('nowup_cart_completed_token')==token)
-    response=templates.TemplateResponse("order_tracking.html",context(request,order=order,items=items,options=options,history=history,status_labels=ORDER_STATUS_LABELS,clear_cart200=clear_cart200,whatsapp_url=whatsapp_url,store_scope=order["slug"] if order["order_origin"]=="external" else ""))
+    pix_payment=nowup_pix_accept.payment_details(order)
+    response=templates.TemplateResponse("order_tracking.html",context(request,pix_payment=pix_payment,order=order,items=items,options=options,history=history,status_labels=ORDER_STATUS_LABELS,clear_cart200=clear_cart200,whatsapp_url=whatsapp_url,store_scope=order["slug"] if order["order_origin"]=="external" else ""))
     if clear_cart200:
         response.delete_cookie('nowup_cart_completed_token')
         response.delete_cookie('nowup_cart_completed')
