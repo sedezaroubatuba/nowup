@@ -1778,7 +1778,8 @@ def reset_password(token: str=Form(...), password: str=Form(...), password_confi
 @app.post("/sair")
 def logout(request: Request):
     from nowup_storeaccounts345 import MERCHANT_SESSION_COOKIE
-    merchant = request.url.path == "/painel/sair"
+    from nowup_app_origins import app_role
+    merchant = request.url.path == "/painel/sair" or app_role(request) == "professional"
     cookie_name = MERCHANT_SESSION_COOKIE if merchant else "nowup_session"
     cookies = {cookie_name: request.cookies.get(cookie_name)}
     legacy = request.cookies.get("nowup_session")
@@ -2464,7 +2465,7 @@ def pro_order_status(request: Request, order_id: int, status: str=Form(...), rea
         conn.rollback(); conn.close()
         if "application/json" in request.headers.get("accept", ""):
             return order_status_response407(request,order_id,status)
-        return RedirectResponse("/pedido/"+order["tracking_token"] if return_to=="link" else f"/painel?abrir_pedido={order_id}#pedido-{order_id}",303)
+        return RedirectResponse("/pedido/"+order["tracking_token"]+"?lojista=1" if return_to=="link" else f"/painel?abrir_pedido={order_id}#pedido-{order_id}",303)
     rank={"reviewing":0,"revision_approved":0,"new":0,"awaiting_payment":0,"confirmed":1,"preparing":2,"ready":3,"out_for_delivery":4,"completed":5}
     if order["status"] in {"completed","cancelled","rejected","whatsapp_finalized"} or (status in rank and rank[status]<rank.get(order["status"],0)):
         conn.rollback(); conn.close(); return RedirectResponse(f"/painel?erro=pedido-encerrado&abrir_pedido={order_id}#pedido-{order_id}",303)
@@ -2489,7 +2490,7 @@ def pro_order_status(request: Request, order_id: int, status: str=Form(...), rea
     conn.commit(); conn.close()
     if "application/json" in request.headers.get("accept", ""):
         return order_status_response407(request,order_id,status)
-    if return_to=="link":return RedirectResponse("/pedido/"+order["tracking_token"],303)
+    if return_to=="link":return RedirectResponse("/pedido/"+order["tracking_token"]+"?lojista=1",303)
     return RedirectResponse(f"/painel?ok=pedido&abrir_pedido={order_id}#pedido-{order_id}",303)
 
 @app.post("/painel/pedidos/{order_id}/editar")

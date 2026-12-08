@@ -41,7 +41,8 @@ def merchant_entry(request):
     return (path == '/painel' or path.startswith('/painel/')
             or path in ('/app/lojista', '/lojista/entrar')
             or (path in ('/entrar', '/sessao420') and request.query_params.get('tipo') == 'profissional')
-            or ('/pedido/' in path and request.query_params.get('lojista') == '1'))
+            or ((path.startswith('/pedido/') or path.startswith('/pedidos/'))
+                and request.query_params.get('lojista') == '1'))
 
 
 def identity(g,request):
@@ -49,8 +50,9 @@ def identity(g,request):
     from nowup_app_origins import app_role
     if app_role(request) == 'professional':
         return merchant_token, 0, MERCHANT_SESSION_COOKIE, '/'
-    if merchant_token and merchant_entry(request) and app_role(request) != 'customer':
-        return merchant_token, 0, MERCHANT_SESSION_COOKIE, '/'
+    if merchant_entry(request) and app_role(request) != 'customer':
+        if merchant_token or request.url.path in ('/app/lojista','/lojista/entrar','/entrar','/sessao420'):
+            return merchant_token, 0, MERCHANT_SESSION_COOKIE, '/'
     p=request_store(g,request)
     return (request.cookies.get(cookie_name(p)),p['id'],cookie_name(p),cookie_path(p).rstrip('/')) if p else (request.cookies.get('nowup_session'),0,'nowup_session','/')
 

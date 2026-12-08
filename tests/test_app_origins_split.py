@@ -1,3 +1,5 @@
+from test_storeaccounts345 import setup345
+from test_merchant228 import env
 from starlette.requests import Request
 from nowup_app_origins import app_role
 from nowup_runtime238 import mutation_origin_allowed
@@ -28,3 +30,37 @@ def test_merchant_never_falls_back_to_customer_cookie(monkeypatch):
     monkeypatch.setenv('NOWUP_SPLIT_PWA_ORIGINS','1')
     assert identity({},req('lojista.nowupbrasil.com','/api/example',cookie='nowup_session=customer')) == (None,0,MERCHANT_SESSION_COOKIE,'/')
     assert identity({},req('lojista.nowupbrasil.com','/api/example',cookie='nowup_merchant_session=merchant; nowup_session=customer')) == ('merchant',0,MERCHANT_SESSION_COOKIE,'/')
+
+def test_explicit_merchant_order_api_uses_merchant_cookie(monkeypatch):
+    monkeypatch.delenv('NOWUP_SPLIT_PWA_ORIGINS',raising=False)
+    request=req('nowupbrasil.com','/pedidos/12/conversa',cookie='nowup_session=customer; nowup_merchant_session=merchant')
+    request.scope['query_string']=b'lojista=1'
+    assert identity({},request)==('merchant',0,MERCHANT_SESSION_COOKIE,'/')
+    assert identity({},req('nowupbrasil.com','/pedidos/12/conversa',cookie='nowup_session=customer; nowup_merchant_session=merchant'))==('customer',0,'nowup_session','/')
+
+def test_two_live_logins_and_independent_logout(setup345):
+    from fastapi.testclient import TestClient
+    main,(a,b),_=setup345
+    with main.db() as c:
+        owner=c.execute('SELECT email FROM users WHERE id=?',(a['user_id'],)).fetchone()[0]
+        c.execute('UPDATE users SET password_hash=?,email_verified=1 WHERE id=?',(main.hash_password('split-pwa-password'),a['user_id']))
+    browser=TestClient(main.app,headers={'Origin':'http://testserver'},follow_redirects=False)
+    assert browser.post('/entrar',data={'email':'shared345@example.com','password':'market-password345','tipo':'cliente','remember_access':'1'}).status_code==303
+    buyer=browser.cookies.get('nowup_session')
+    assert buyer
+    assert browser.post('/entrar',data={'email':owner,'password':'split-pwa-password','tipo':'profissional','remember_access':'1'}).status_code==303
+    merchant=browser.cookies.get('nowup_merchant_session')
+    assert merchant and merchant!=buyer and browser.cookies.get('nowup_session')==buyer
+    for _ in range(3):
+        assert browser.get('/app/lojista').headers['location']=='/painel'
+        assert browser.get('/app').headers['location']=='/'
+        assert browser.get('/sessao420').json()['role']=='customer'
+        assert browser.get('/sessao420?tipo=profissional').json()['role']=='professional'
+    assert browser.post('/painel/sair').status_code==303
+    assert browser.cookies.get('nowup_session')==buyer
+    assert browser.get('/sessao420').json()['authenticated']
+    assert not browser.get('/sessao420?tipo=profissional').json()['role']=='professional'
+    assert browser.post('/entrar',data={'email':owner,'password':'split-pwa-password','tipo':'profissional'}).status_code==303
+    assert browser.post('/sair').status_code==303
+    assert browser.get('/sessao420?tipo=profissional').json()['role']=='professional'
+    assert not browser.get('/sessao420').json()['authenticated']

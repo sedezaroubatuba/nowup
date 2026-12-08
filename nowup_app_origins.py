@@ -1,6 +1,5 @@
 """Opt-in dedicated PWA origins; preserve legacy URLs and one shared database."""
 import os
-from urllib.parse import urlsplit
 from fastapi.responses import RedirectResponse, JSONResponse
 
 ORIGINS = {
@@ -33,7 +32,7 @@ def install(app):
             else:
                 if path in ('/app/lojista', '/lojista/entrar', '/painel') or path.startswith('/painel/'):
                     destination = '/app'
-                elif path == '/entrar' and tipo not in (None, 'cliente'):
+                elif path == '/entrar' and tipo != 'cliente':
                     destination = '/entrar?tipo=cliente'
             if destination:
                 return RedirectResponse(destination, status_code=303,

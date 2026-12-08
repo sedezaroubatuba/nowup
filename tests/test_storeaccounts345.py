@@ -144,7 +144,7 @@ def test_exclusive_customer_store_keeps_merchant_entry_separate(setup345):
     assert 'HttpOnly' in response.headers['set-cookie']
     assert not client.cookies.get('nowup_loja345_'+str(a['id']))
     with main.db() as c:
-        session=c.execute('SELECT user_id,store_id345 FROM sessions WHERE token=?',(client.cookies.get('nowup_session'),)).fetchone()
+        session=c.execute('SELECT user_id,store_id345 FROM sessions WHERE token=?',(client.cookies.get('nowup_merchant_session'),)).fetchone()
         assert session['user_id']==a['user_id'] and not session['store_id345']
     assert client.get('/painel/kanban228').status_code==200
     for p in (a,b):
