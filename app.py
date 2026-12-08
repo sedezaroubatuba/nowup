@@ -255,7 +255,7 @@ def require_user(request: Request, role: Optional[str]=None):
 PUBLIC_CATEGORY_SLUGS = ("restaurantes-e-lanchonetes", "lanches-e-pizzarias", "padarias-e-cafeterias", "doces-e-sorveterias", "mercados-e-mercearias", "conveniencias-e-adegas", "pet-shops-e-veterinarios")
 
 def public_business_scope():
-    return "(p.plan_active IN ('vitrine','ambos') OR (p.plan_active='cardapio' AND p.is_premium=1 AND p.simple_whatsapp144=1 AND lower(p.city)='ubatuba')) AND EXISTS(SELECT 1 FROM professional_categories scope_pc JOIN categories scope_c ON scope_c.id=scope_pc.category_id WHERE scope_pc.professional_id=p.id AND scope_c.active=1)"
+    return "p.plan_active IN ('vitrine','ambos') AND EXISTS(SELECT 1 FROM professional_categories scope_pc JOIN categories scope_c ON scope_c.id=scope_pc.category_id WHERE scope_pc.professional_id=p.id AND scope_c.active=1)"
 
 def context(request: Request, **kwargs):
     # Public storefronts must never render a merchant/admin identity as a shopper.
@@ -668,6 +668,8 @@ def init_db():
     conn.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_orders_tracking_token ON orders(tracking_token) WHERE tracking_token!=''")
     ensure_column(conn, "professionals", "order_receive_mode", "TEXT NOT NULL DEFAULT 'hybrid'")
     ensure_column(conn, "professionals", "simple_whatsapp144", "INTEGER NOT NULL DEFAULT 0")
+    ensure_column(conn, "professionals", "simple_display144", "TEXT NOT NULL DEFAULT 'catalog'")
+    ensure_column(conn, "products", "simple_unit144", "TEXT NOT NULL DEFAULT 'unit'")
     ensure_column(conn, "orders", "receive_mode", "TEXT NOT NULL DEFAULT 'panel'")
     ensure_column(conn, "professionals", "delivery_fee_cents", "INTEGER NOT NULL DEFAULT 0")
     ensure_column(conn, "professionals", "minimum_order_cents", "INTEGER NOT NULL DEFAULT 0")
@@ -1659,6 +1661,9 @@ def orders_for_day(conn, professional_id, day, status="todos"):
 def pro_panel(request: Request, mes: str="", inicio: str="", fim: str="", pedido_status: str="todos", pedido_dia: str="", abrir_pedido: int=0, conta: int=0):
     u=require_user(request,"professional"); conn=db()
     p=conn.execute("SELECT * FROM professionals WHERE user_id=?",(u["id"],)).fetchone()
+    if p and p["simple_whatsapp144"] and p["is_premium"] and p["plan_active"] in ("cardapio","ambos"):
+        from nowup_simple144 import merchant_panel
+        return merchant_panel(request,conn,p,templates)
     expire_hybrid_orders(conn,professional_id=p["id"]); conn.commit()
     included_catalog195=nowup_included195.catalog(conn,p["id"])
     shared_extras=conn.execute("SELECT * FROM shared_extras155 WHERE professional_id=? ORDER BY name,id",(p["id"],)).fetchall()
@@ -2361,9 +2366,9 @@ def save_image(upload: UploadFile):
 
 @app.post("/painel/fotos")
 def upload_photo(request: Request, photo: UploadFile=File(...), caption: str=Form("")):
-    u=require_user(request,"professional"); conn=db(); p=conn.execute("SELECT id FROM professionals WHERE user_id=?",(u["id"],)).fetchone()
+    u=require_user(request,"professional"); conn=db(); p=conn.execute("SELECT id,simple_whatsapp144 FROM professionals WHERE user_id=?",(u["id"],)).fetchone()
     count=conn.execute("SELECT COUNT(*) FROM photos WHERE professional_id=?",(p["id"],)).fetchone()[0]
-    if count>=MAX_PHOTOS: conn.close(); return RedirectResponse("/painel?erro=limite-fotos",303)
+    if count>=(15 if p["simple_whatsapp144"] else MAX_PHOTOS): conn.close(); return RedirectResponse("/painel?erro=limite-fotos",303)
     fn=save_image(photo); is_cover=1 if count==0 else 0
     conn.execute("INSERT INTO photos(professional_id,filename,caption,is_cover,created_at) VALUES(?,?,?,?,?)",(p["id"],fn,caption[:160],is_cover,now_iso())); conn.commit(); conn.close()
     return RedirectResponse("/painel?ok=foto",303)
@@ -3089,4 +3094,4 @@ nowup_subcategories261.register(app, db, require_user, require_premium_catalog, 
 
 
 import nowup_simple144
-nowup_simple144.register(app, db, require_user, order_whatsapp_number)
+nowup_simple144.register(app, db, require_user, order_whatsapp_number, save_image, now_iso)

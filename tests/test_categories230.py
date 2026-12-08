@@ -126,5 +126,6 @@ def test_store_pagination_preserves_filters_and_reaches_all_results(env):
     assert len(a)==24 and len(b)==3 and not a&b
     assert 'Mais lojas' in first and 'Mais lojas' not in second
     assert 'q=Paging238' in first and 'page=2' in first
-    home=client.get('/?q=Paging238&city=Ubatuba').text
+    with TestClient(m.app, headers={'Origin':'http://testserver'}) as visitor:
+        home=visitor.get('/?q=Paging238&city=Ubatuba').text
     assert 'Continuar vendo lojas' in home and '(27)' in home
