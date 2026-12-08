@@ -129,6 +129,8 @@ def install(g):
             c.execute('BEGIN IMMEDIATE')
             o=c.execute('SELECT o.* FROM orders o JOIN professionals p ON p.id=o.professional_id WHERE o.id=? AND p.user_id=?'+(' FOR UPDATE OF o' if getattr(c,'dialect','sqlite')=='postgres' else ''),(order_id,u['id'])).fetchone()
             if not o:raise HTTPException(404,'Pedido não encontrado')
+            if dict(o).get('checkout_mode546','legacy')!='legacy' and o['status'] not in CONFIRMED:
+                raise HTTPException(409,'Aceite o pedido antes de conferir o Pix')
             if o['payment_method']!='pix' or o['status'] not in (CONFIRMED|{'new','awaiting_payment'}):raise HTTPException(409,'Confirme um pedido Pix antes de registrar o recebimento')
             if o['order_origin']=='external' and o['status'] in ('new','awaiting_payment','confirmed'):
                 c.execute('UPDATE orders SET status=? WHERE id=?',('preparing',order_id))

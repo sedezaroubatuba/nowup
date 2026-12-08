@@ -752,6 +752,8 @@ def init_db():
     ensure_column(conn, "orders", "scheduled_for380", "TEXT NOT NULL DEFAULT ''")
     ensure_column(conn, "orders", "accept_after380", "TEXT NOT NULL DEFAULT ''")
     ensure_column(conn, "orders", "order_origin", "TEXT NOT NULL DEFAULT 'legacy'")
+    ensure_column(conn, "professionals", "checkout_mode546", "TEXT NOT NULL DEFAULT 'hybrid'")
+    ensure_column(conn, "orders", "checkout_mode546", "TEXT NOT NULL DEFAULT 'legacy'")
     conn.execute("CREATE TABLE IF NOT EXISTS guest_order_limits (professional_id INTEGER NOT NULL,phone TEXT NOT NULL,created_at TEXT NOT NULL)")
     conn.execute("CREATE INDEX IF NOT EXISTS idx_guest_order_limits ON guest_order_limits(professional_id,phone,created_at)")
     ensure_column(conn, "orders", "cancellation_reason", "TEXT NOT NULL DEFAULT ''")
@@ -1412,9 +1414,12 @@ def native_menu_order(request: Request, slug: str, customer_name: str=Form(...),
         check_store(request,p["id"])
         clean_items,subtotal,delivery_fee,neighborhood,total,change_for_cents=nowup_storeapp257.validate(globals(),conn,p,cart_json,fulfillment_type,payment_method,address,neighborhood,change_for,scheduled_for380)
         customer_id=logged['id'] if logged else None
+        from nowup_checkout_mode546 import mode_for, status_for
+        checkout_mode=mode_for(conn,p,False)
+        first_status=status_for(checkout_mode)
         created=now_iso(); tracking_token=secrets.token_urlsafe(24)
         cur=conn.execute("""INSERT INTO orders(professional_id,customer_id,customer_name,customer_phone,fulfillment_type,address,notes,status,total_cents,whatsapp_opened,created_at,updated_at,subtotal_cents,delivery_fee_cents,neighborhood,address_reference,change_for_cents,tracking_token)
-          VALUES(?,?,?,?,?,?,?,?,?,0,?,?,?,?,?,?,?,?)""",(p["id"],customer_id,customer_name.strip()[:120],customer_phone.strip()[:30],fulfillment_type,address.strip()[:300],notes.strip()[:500],initial_status(payment_method),total,created,created,subtotal,delivery_fee,neighborhood.strip()[:120],address_reference.strip()[:220],change_for_cents,tracking_token))
+          VALUES(?,?,?,?,?,?,?,?,?,0,?,?,?,?,?,?,?,?)""",(p["id"],customer_id,customer_name.strip()[:120],customer_phone.strip()[:30],fulfillment_type,address.strip()[:300],notes.strip()[:500],first_status,total,created,created,subtotal,delivery_fee,neighborhood.strip()[:120],address_reference.strip()[:220],change_for_cents,tracking_token))
         if not logged:
             conn.execute('INSERT INTO guest_order_limits(professional_id,phone,created_at) VALUES(?,?,?)',(p['id'],normalize_phone(customer_phone),created))
             conn.execute('DELETE FROM guest_order_limits WHERE created_at<?',((datetime.now(timezone.utc)-timedelta(days=2)).isoformat(),))
@@ -1422,8 +1427,11 @@ def native_menu_order(request: Request, slug: str, customer_name: str=Form(...),
         from nowup_inventory391 import attach
         attach(conn,dict(p),customer_id,basket_key391,clean_items,order_id)
         nowup_scheduling380.save(conn,order_id,p,scheduled_for380)
-        order_code=f"NU-{order_id:06d}"; conn.execute("UPDATE orders SET payment_method=?,order_code=?,order_origin='nowup' WHERE id=?",(payment_method,order_code,order_id))
-        conn.execute("INSERT INTO order_status_history(order_id,status,created_at) VALUES(?,?,?)",(order_id,initial_status(payment_method),created))
+        order_code=f"NU-{order_id:06d}"; conn.execute("UPDATE orders SET payment_method=?,order_code=?,order_origin='nowup',checkout_mode546=? WHERE id=?",(payment_method,order_code,checkout_mode,order_id))
+        if checkout_mode=='whatsapp':
+            conn.execute("UPDATE orders SET whatsapp_opened=1 WHERE id=?",(order_id,))
+            __import__('nowup_inventory391').order_status(conn,order_id,'cancelled')
+        conn.execute("INSERT INTO order_status_history(order_id,status,created_at) VALUES(?,?,?)",(order_id,first_status,created))
         for product,qty,item_notes,chosen,unit in clean_items:
             item_cur=conn.execute("INSERT INTO order_items(order_id,product_id,product_name,quantity,unit_price_cents,notes,combo_pack305) VALUES(?,?,?,?,?,?,?)",(order_id,product["id"],product["name"],qty,unit,item_notes,product.get("combo_pack305", "")))
             from nowup_inventory391 import snapshot as fashion_snapshot391
@@ -1434,11 +1442,12 @@ def native_menu_order(request: Request, slug: str, customer_name: str=Form(...),
         if customer_id and fulfillment_type=="delivery" and save_address:
             conn.execute("UPDATE users SET address=?,neighborhood=?,address_reference=? WHERE id=? AND role='customer'",
                          (address.strip()[:300],neighborhood.strip()[:120],address_reference.strip()[:220],logged["id"]))
-        conn.execute("INSERT INTO notifications(user_id,title,message,link,created_at) VALUES(?,?,?,?,?)",(p["user_id"],"Novo pedido no NowUp",f"{order_code} — {customer_name.strip()[:120]}",f"/painel#pedido-{order_id}",created))
-        nowup_push75.enqueue_on_connection(conn,p["user_id"],order_id)
-        # Confirm receipt without claiming the shop has accepted the order.
-        received=conn.execute("INSERT INTO notifications(user_id,title,message,link,created_at) VALUES(?,?,?,?,?)",(customer_id,"Pedido enviado à loja",f"{order_code} enviado. Aguardando aceite da loja.",f"/pedido/{tracking_token}",created))
-        nowup_alerts112.enqueue(conn,customer_id,received.lastrowid,{'title':'Pedido enviado à loja','body':f'{order_code} enviado. Aguardando aceite da loja.','url':f'/pedido/{tracking_token}','tag':f'nowup-recebido-{order_id}'})
+        if checkout_mode!='whatsapp':
+            conn.execute("INSERT INTO notifications(user_id,title,message,link,created_at) VALUES(?,?,?,?,?)",(p["user_id"],"Novo pedido no NowUp",f"{order_code} — {customer_name.strip()[:120]}",f"/painel#pedido-{order_id}",created))
+            nowup_push75.enqueue_on_connection(conn,p["user_id"],order_id)
+            # Confirm receipt without claiming the shop has accepted the order.
+            received=conn.execute("INSERT INTO notifications(user_id,title,message,link,created_at) VALUES(?,?,?,?,?)",(customer_id,"Pedido enviado à loja",f"{order_code} enviado. Aguardando aceite da loja.",f"/pedido/{tracking_token}",created))
+            nowup_alerts112.enqueue(conn,customer_id,received.lastrowid,{'title':'Pedido enviado à loja','body':f'{order_code} enviado. Aguardando aceite da loja.','url':f'/pedido/{tracking_token}','tag':f'nowup-recebido-{order_id}'})
         from nowup_checkout229 import remember_checkout
         remember_checkout(conn,logged['id'],p['id'],checkout_key229,checkout_hash229,order_id,created)
         conn.commit(); conn.close()
@@ -2360,6 +2369,18 @@ def pro_carousel_layout235(request: Request, carousel_layout235: str=Form(...)):
     finally:
         conn.close()
     return RedirectResponse("/painel?ok=exibicao#exibicao-produtos",303)
+
+@app.post("/painel/checkout-modo546")
+def set_checkout_mode546(request: Request, mode: str=Form(...)):
+    u=require_user(request,"professional")
+    from nowup_checkout_mode546 import MODES, contact
+    if mode not in MODES: raise HTTPException(400,"Escolha uma modalidade válida")
+    with db() as conn:
+        p=require_premium_catalog(conn,u['id'])
+        if mode=='whatsapp' and not contact(conn,p,False):
+            raise HTTPException(400,"Cadastre um WhatsApp válido no perfil da loja.")
+        conn.execute("UPDATE professionals SET checkout_mode546=? WHERE id=?",(mode,p['id']))
+    return RedirectResponse("/painel?ok=checkout#ajustes-loja",303)
 
 @app.post("/painel/cardapio/configuracoes")
 def pro_menu_settings(request: Request, delivery_fee: str=Form("0"), minimum_order: str=Form("0"), prep_minutes: int=Form(40), pix_key: str=Form(""), allows_delivery: Optional[str]=Form(None), allows_pickup: Optional[str]=Form(None), pix_key_type: str=Form(""), pix_receiver_name: str=Form(""), pix_receiver_city: str=Form("")):

@@ -220,6 +220,8 @@ def install(g):
             fresh=conn.execute("SELECT p.* FROM professionals p JOIN users u ON u.id=p.user_id WHERE p.id=? AND p.blocked=0 AND p.admission_status='approved' AND p.plan_active IN ('cardapio','completo') AND p.is_premium=1 AND p.offer_mode IN ('menu','catalog') AND u.is_active=1"+lock,(p['id'],)).fetchone()
             if not fresh:raise HTTPException(409,'Loja indisponível')
             p=dict(fresh)
+            from nowup_checkout_mode546 import mode_for, status_for
+            checkout_mode=mode_for(conn,p,True)
             clean,subtotal,fee,area,total,change=validate(g,conn,p,cart_json,fulfillment_type,payment_method,address,neighborhood,change_for,scheduled_for380)
         except Exception:
             conn.close();raise
@@ -229,7 +231,7 @@ def install(g):
         try:
             if len(message)>12000:raise HTTPException(400,'Pedido muito extenso para o WhatsApp. Divida os itens.')
             result={'prepared':True,'recorded':False,'mode':mode,'message':message,'total_cents':total,'receipt':receipt}
-            status376='new'
+            status376=status_for(checkout_mode)
             created=datetime.now(timezone.utc).isoformat();token=secrets.token_urlsafe(24)
             cur=conn.execute("""INSERT INTO orders(professional_id,customer_id,customer_name,customer_phone,fulfillment_type,address,notes,status,total_cents,whatsapp_opened,created_at,updated_at,subtotal_cents,delivery_fee_cents,neighborhood,address_reference,change_for_cents,tracking_token)
                 VALUES(?,?,?,?,?,?,?,?,?,0,?,?,?,?,?,?,?,?)""",(p['id'],identity or None,name,customer_phone,fulfillment_type,address.strip(),notes.strip(),status376,total,created,created,subtotal,fee,area,address_reference.strip(),change,token))
@@ -239,7 +241,10 @@ def install(g):
             code=f'NU-{oid:06d}'
             from nowup_scheduling380 import save as save_schedule
             scheduled380=save_schedule(conn,oid,p,scheduled_for380)
-            conn.execute("UPDATE orders SET payment_method=?,order_code=?,order_origin=? WHERE id=?",(payment_method,code,'external' if mode=='whatsapp' else 'nowup',oid))
+            conn.execute("UPDATE orders SET payment_method=?,order_code=?,order_origin='external',checkout_mode546=? WHERE id=?",(payment_method,code,checkout_mode,oid))
+            if checkout_mode=='whatsapp':
+                conn.execute("UPDATE orders SET whatsapp_opened=1 WHERE id=?",(oid,))
+                __import__('nowup_inventory391').order_status(conn,oid,'cancelled')
             conn.execute('INSERT INTO order_status_history(order_id,status,created_at) VALUES(?,?,?)',(oid,status376,created))
             for product,qty,item_notes,chosen,unit in clean:
                 item=conn.execute('INSERT INTO order_items(order_id,product_id,product_name,quantity,unit_price_cents,notes,combo_pack305) VALUES(?,?,?,?,?,?,?)',(oid,product['id'],product['name'],qty,unit,item_notes,product.get('combo_pack305','')))
@@ -248,7 +253,7 @@ def install(g):
                 from nowup_weight370 import snapshot
                 snapshot(conn,item.lastrowid,product)
                 for option in chosen:conn.execute('INSERT INTO order_item_options(order_item_id,option_id,option_name,price_cents) VALUES(?,?,?,?)',(item.lastrowid,option['id'],option['name'],option['price_cents']))
-            if mode=='panel' or mode=='whatsapp':
+            if checkout_mode!='whatsapp':
                 conn.execute('INSERT INTO notifications(user_id,title,message,link,created_at) VALUES(?,?,?,?,?)',(p['user_id'],'Novo pedido no NowUp',code+' — '+name,'/painel/cardapio/pedidos' if mode=='whatsapp' else '/painel#pedido-'+str(oid),created))
                 g['nowup_push75'].enqueue_on_connection(conn,p['user_id'],oid)
             if fulfillment_type=='delivery' and save_address:
