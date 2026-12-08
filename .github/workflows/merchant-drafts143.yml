@@ -1,0 +1,20 @@
+name: Piloto multi-comércio 143
+on:
+  pull_request:
+    branches: [codex/categorias-icones-v230]
+  push:
+    branches: [feature/multi-comercio-piloto-prod-143]
+permissions:
+  contents: read
+jobs:
+  draft143:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -r requirements-dev.txt
+      - run: python -m py_compile app.py nowup_merchant_drafts143.py
+      - run: python -m pytest -q tests/test_merchant_drafts143.py
