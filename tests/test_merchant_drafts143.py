@@ -72,3 +72,20 @@ def test_daily_report_isolated_and_filtered():
     rows=daily_sales(c,"a","2026-12")
     assert len(rows)==1 and rows[0]["count"]==2 and rows[0]["total"]==3500
     with pytest.raises(HTTPException):daily_sales(c,"a","2026-13")
+
+
+def test_public_menu_requires_approval_and_correct_plan():
+    from nowup_merchant_drafts143 import public_shop,today_br
+    c=sqlite3.connect(":memory:");c.row_factory=sqlite3.Row
+    c.execute("CREATE TABLE users(id INTEGER PRIMARY KEY,is_active INTEGER)");c.execute("INSERT INTO users VALUES(1,1)")
+    c.execute("CREATE TABLE professionals(user_id INTEGER,blocked INTEGER,admission_status TEXT)");c.execute("INSERT INTO professionals VALUES(1,0,'approved')")
+    migrate(c)
+    c.execute("INSERT INTO merchant_drafts143(id,owner_user_id,name,phone,created_at) VALUES('a',1,'Loja','5512999999999','today')")
+    c.execute("INSERT INTO merchant_draft_brand143(draft_id,subscription_request) VALUES('a','simple')")
+    with pytest.raises(HTTPException):public_shop(c,'a')
+    c.execute("INSERT INTO merchant_draft_public147 VALUES('a','active',?)",(today_br().isoformat(),))
+    assert public_shop(c,'a')['name']=='Loja'
+    c.execute("UPDATE professionals SET blocked=1")
+    with pytest.raises(HTTPException):public_shop(c,'a')
+    c.execute("UPDATE professionals SET blocked=0");c.execute("UPDATE merchant_draft_public147 SET valid_until='2000-01-01'")
+    with pytest.raises(HTTPException):public_shop(c,'a')
