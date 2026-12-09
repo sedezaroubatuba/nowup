@@ -3,9 +3,14 @@ No publication, checkout, billing, claim or ownership transfer in this pilot.
 """
 import re
 import secrets
+import base64
+from io import BytesIO
+from PIL import Image, ImageOps, UnidentifiedImageError
 from decimal import Decimal
+from datetime import date, datetime
+from zoneinfo import ZoneInfo
 from fastapi import Request, Form, File, UploadFile, HTTPException
-from fastapi.responses import RedirectResponse
+from fastapi.responses import RedirectResponse, Response
 
 PLAN_TYPES = ('simple', 'showcase', 'complete')
 PLAN_LABELS = {'simple':'Cardápio Simples Lojista', 'showcase':'Cardápio Simples + Vitrine', 'complete':'NowUp Completo'}
@@ -27,6 +32,21 @@ def migrate(conn):
       category TEXT NOT NULL DEFAULT 'Geral', subcategory TEXT NOT NULL DEFAULT '',
       description TEXT NOT NULL DEFAULT '', image_filename TEXT NOT NULL DEFAULT '',
       created_at TEXT NOT NULL)""")
+    conn.execute("""CREATE TABLE IF NOT EXISTS merchant_draft_photos143 (
+      product_id TEXT PRIMARY KEY REFERENCES merchant_draft_products143(id) ON DELETE CASCADE,
+      jpeg_b64 TEXT NOT NULL)""")
+    conn.execute("""CREATE TABLE IF NOT EXISTS merchant_draft_brand143 (
+      draft_id TEXT PRIMARY KEY REFERENCES merchant_drafts143(id) ON DELETE CASCADE,
+      logo_b64 TEXT NOT NULL DEFAULT '', cover_b64 TEXT NOT NULL DEFAULT '',
+      city TEXT NOT NULL DEFAULT '', hours TEXT NOT NULL DEFAULT '', is_open INTEGER NOT NULL DEFAULT 0,
+      subscription_request TEXT NOT NULL DEFAULT '')""")
+    conn.execute("""CREATE TABLE IF NOT EXISTS merchant_draft_sales143 (
+      id TEXT PRIMARY KEY, draft_id TEXT NOT NULL REFERENCES merchant_drafts143(id) ON DELETE CASCADE,
+      sale_day TEXT NOT NULL, amount_cents INTEGER NOT NULL, created_at TEXT NOT NULL)""")
+    conn.execute("""CREATE TABLE IF NOT EXISTS merchant_draft_public147 (
+      draft_id TEXT PRIMARY KEY REFERENCES merchant_drafts143(id) ON DELETE CASCADE,
+      state TEXT NOT NULL DEFAULT 'pending', valid_until TEXT NOT NULL DEFAULT '')""")
+    conn.execute("CREATE INDEX IF NOT EXISTS idx_merchant_draft_sales143_day ON merchant_draft_sales143(draft_id,sale_day)")
     conn.execute("CREATE INDEX IF NOT EXISTS idx_merchant_drafts143_owner ON merchant_drafts143(owner_user_id)")
     conn.execute("CREATE INDEX IF NOT EXISTS idx_merchant_draft_products143_draft ON merchant_draft_products143(draft_id)")
 
@@ -47,6 +67,50 @@ def price(raw):
     cents=int(Decimal(clean)*100)
     if cents<=0:raise HTTPException(400,"Preço deve ser maior que zero.")
     return cents
+
+MAX_PHOTO_BYTES = 8 * 1024 * 1024
+
+def encode_photo(raw):
+    if not raw or len(raw) > MAX_PHOTO_BYTES:
+        raise HTTPException(400, "Envie uma foto de até 8 MB.")
+    try:
+        with Image.open(BytesIO(raw)) as source:
+            if source.format not in ("JPEG", "PNG", "WEBP") or source.width * source.height > 24000000:
+                raise ValueError("unsupported image")
+            image = ImageOps.exif_transpose(source)
+            image.thumbnail((800, 800))
+            image = image.convert("RGB")
+            output = BytesIO()
+            image.save(output, format="JPEG", quality=82, optimize=True)
+        return base64.b64encode(output.getvalue()).decode("ascii")
+    except (OSError, ValueError, Image.DecompressionBombError, UnidentifiedImageError):
+        raise HTTPException(400, "Foto inválida. Use JPG, PNG ou WebP.")
+
+def today_br():
+    return datetime.now(ZoneInfo("America/Sao_Paulo")).date()
+
+def sales_month(raw):
+    try:
+        if not re.fullmatch(r"\d{4}-\d{2}", raw):raise ValueError()
+        date.fromisoformat(raw+"-01")
+        return raw
+    except ValueError:raise HTTPException(400,"Mês inválido.")
+
+def daily_sales(conn, draft_id, month):
+    month=sales_month(month)
+    return conn.execute("SELECT sale_day,COUNT(*) AS count,SUM(amount_cents) AS total FROM merchant_draft_sales143 WHERE draft_id=? AND sale_day>=? AND sale_day<=? GROUP BY sale_day ORDER BY sale_day DESC",(draft_id,month+"-01",month+"-31")).fetchall()
+
+def public_shop(conn,draft_id):
+    row=conn.execute("""SELECT d.* FROM merchant_drafts143 d
+      JOIN merchant_draft_public147 pub ON pub.draft_id=d.id
+      JOIN merchant_draft_brand143 b ON b.draft_id=d.id
+      JOIN professionals pro ON pro.user_id=d.owner_user_id
+      JOIN users u ON u.id=d.owner_user_id
+      WHERE d.id=? AND d.plan_kind='simple' AND b.subscription_request='simple'
+      AND pub.state='active' AND pub.valid_until>=? AND pro.blocked=0
+      AND pro.admission_status='approved' AND u.is_active=1""",(draft_id,today_br().isoformat())).fetchone()
+    if not row:raise HTTPException(404,"Cardápio indisponível.")
+    return row
 
 def install(g):
     app=g["app"];db=g["db"];require_user=g["require_user"];templates=g["templates"]
@@ -79,12 +143,152 @@ def install(g):
         return RedirectResponse(base+"/"+draft_id,303,headers=headers)
 
     @app.get(base+"/{draft_id}")
-    def editor(request:Request,draft_id:str,preview:int=0):
+    def editor(request:Request,draft_id:str,preview:int=0,month:str=''):
         owner=uid(request);conn=db()
         try:
             draft=owned(conn,owner,draft_id)
             products=conn.execute("SELECT * FROM merchant_draft_products143 WHERE draft_id=? ORDER BY category,subcategory,created_at",(draft_id,)).fetchall()
-            return templates.TemplateResponse("merchant_draft_editor143.html",{"request":request,"draft":draft,"products":products,"preview":bool(preview),"plan_labels":PLAN_LABELS},headers=headers)
+            brand=conn.execute("SELECT * FROM merchant_draft_brand143 WHERE draft_id=?",(draft_id,)).fetchone()
+            selected=sales_month(month or today_br().strftime("%Y-%m"))
+            report=daily_sales(conn,draft_id,selected) if not preview else []
+            publication=conn.execute("SELECT * FROM merchant_draft_public147 WHERE draft_id=?",(draft_id,)).fetchone()
+            try:public_shop(conn,draft_id);public_active=True
+            except HTTPException:public_active=False
+            ctx={"publication":publication,"public_active":public_active,"is_public":False,"image_base":base+"/"+draft_id,"request":request,"draft":draft,"products":products,"brand":brand,"preview":bool(preview),"plan_labels":PLAN_LABELS,"month":selected,"today":today_br().isoformat(),"report":report,"total":sum(r["total"] for r in report),"count":sum(r["count"] for r in report)}
+            return templates.TemplateResponse("merchant_mini_preview147.html" if preview else "merchant_draft_editor143.html",ctx,headers=headers)
+        finally:conn.close()
+
+    @app.post(base+"/{draft_id}/identidade")
+    def identity(request:Request,draft_id:str,city:str=Form(""),hours:str=Form(""),is_open:int=Form(0),logo:UploadFile|None=File(None),cover:UploadFile|None=File(None)):
+        owner=uid(request);conn=db()
+        try:
+            owned(conn,owner,draft_id)
+            old=conn.execute("SELECT * FROM merchant_draft_brand143 WHERE draft_id=?",(draft_id,)).fetchone()
+            logo64=encode_photo(logo.file.read(MAX_PHOTO_BYTES+1)) if logo and logo.filename else (old["logo_b64"] if old else "")
+            cover64=encode_photo(cover.file.read(MAX_PHOTO_BYTES+1)) if cover and cover.filename else (old["cover_b64"] if old else "")
+            if old:
+                conn.execute("UPDATE merchant_draft_brand143 SET logo_b64=?,cover_b64=?,city=?,hours=?,is_open=? WHERE draft_id=?",(logo64,cover64,city.strip()[:100],hours.strip()[:100],int(bool(is_open)),draft_id))
+            else:
+                conn.execute("INSERT INTO merchant_draft_brand143(draft_id,logo_b64,cover_b64,city,hours,is_open) VALUES(?,?,?,?,?,?)",(draft_id,logo64,cover64,city.strip()[:100],hours.strip()[:100],int(bool(is_open))))
+            conn.commit()
+        finally:conn.close()
+        return RedirectResponse(base+"/"+draft_id,303,headers=headers)
+
+    @app.get(base+"/{draft_id}/identidade/{kind}")
+    def brand_photo(request:Request,draft_id:str,kind:str):
+        owner=uid(request);conn=db()
+        try:
+            owned(conn,owner,draft_id)
+            if kind not in ("logo","cover"):raise HTTPException(404)
+            row=conn.execute("SELECT * FROM merchant_draft_brand143 WHERE draft_id=?",(draft_id,)).fetchone()
+            value=row[kind+"_b64"] if row else ""
+            if not value:raise HTTPException(404)
+            return Response(base64.b64decode(value),media_type="image/jpeg",headers={**headers,"X-Content-Type-Options":"nosniff"})
+        finally:conn.close()
+
+    @app.post(base+"/{draft_id}/vendas")
+    def add_sale(request:Request,draft_id:str,sale_day:str=Form(...),amount:str=Form(...)):
+        owner=uid(request);cents=price(amount)
+        try:
+            day=date.fromisoformat(sale_day)
+            if day>today_br() or day.isoformat()!=sale_day:raise ValueError()
+        except ValueError:raise HTTPException(400,"Data de venda inválida.")
+        conn=db()
+        try:
+            owned(conn,owner,draft_id)
+            conn.execute("INSERT INTO merchant_draft_sales143(id,draft_id,sale_day,amount_cents,created_at) VALUES(?,?,?,?,?)",(secrets.token_urlsafe(18),draft_id,sale_day,cents,g["now_iso"]()))
+            conn.commit()
+        finally:conn.close()
+        return RedirectResponse(base+"/"+draft_id+"?month="+sale_day[:7]+"#vendas",303,headers=headers)
+
+    @app.post(base+"/{draft_id}/assinatura")
+    def subscription(request:Request,draft_id:str):
+        owner=uid(request);conn=db()
+        try:
+            draft=owned(conn,owner,draft_id)
+            old=conn.execute("SELECT 1 FROM merchant_draft_brand143 WHERE draft_id=?",(draft_id,)).fetchone()
+            if old:conn.execute("UPDATE merchant_draft_brand143 SET subscription_request=? WHERE draft_id=?",(draft["plan_kind"],draft_id))
+            else:conn.execute("INSERT INTO merchant_draft_brand143(draft_id,subscription_request) VALUES(?,?)",(draft_id,draft["plan_kind"]))
+            conn.commit()
+        finally:conn.close()
+        return RedirectResponse(base+"/"+draft_id+"#assinatura",303,headers=headers)
+
+    @app.post(base+"/{draft_id}/publicacao")
+    def request_publication(request:Request,draft_id:str,action:str=Form(...),consent:int=Form(0)):
+        owner=uid(request);conn=db()
+        try:
+            draft=owned(conn,owner,draft_id)
+            if action=="pause":
+                conn.execute("UPDATE merchant_draft_public147 SET state='paused' WHERE draft_id=?",(draft_id,))
+            elif action=="request" and consent==1 and draft["plan_kind"]=="simple":
+                brand=conn.execute("SELECT subscription_request FROM merchant_draft_brand143 WHERE draft_id=?",(draft_id,)).fetchone()
+                if not brand or brand["subscription_request"]!="simple":raise HTTPException(400,"Solicite a contratação antes de publicar.")
+                row=conn.execute("SELECT state,valid_until FROM merchant_draft_public147 WHERE draft_id=?",(draft_id,)).fetchone()
+                if row:
+                    if row["state"]!="active" or row["valid_until"]<today_br().isoformat():
+                        conn.execute("UPDATE merchant_draft_public147 SET state='pending',valid_until='' WHERE draft_id=?",(draft_id,))
+                else:conn.execute("INSERT INTO merchant_draft_public147(draft_id,state) VALUES(?,'pending')",(draft_id,))
+            else:raise HTTPException(400,"Solicitação inválida.")
+            conn.commit()
+        finally:conn.close()
+        return RedirectResponse(base+"/"+draft_id+"#assinatura",303,headers=headers)
+
+    @app.get("/admin/mini-cardapios147")
+    def admin_mini(request:Request):
+        require_user(request,"admin");conn=db()
+        try:
+            rows=conn.execute("SELECT d.id,d.name,d.plan_kind,p.state,p.valid_until FROM merchant_draft_public147 p JOIN merchant_drafts143 d ON d.id=p.draft_id ORDER BY d.name").fetchall()
+            return templates.TemplateResponse("merchant_mini_admin147.html",{"request":request,"rows":rows,"today":today_br().isoformat()},headers=headers)
+        finally:conn.close()
+
+    @app.post("/admin/mini-cardapios147/{draft_id}")
+    def admin_decision(request:Request,draft_id:str,action:str=Form(...),valid_until:str=Form("")):
+        require_user(request,"admin");conn=db()
+        try:
+            if action=="approve":
+                try:
+                    day=date.fromisoformat(valid_until)
+                    if day<today_br() or day.isoformat()!=valid_until:raise ValueError()
+                except ValueError:raise HTTPException(400,"Validade inválida.")
+                row=conn.execute("SELECT d.id FROM merchant_drafts143 d JOIN merchant_draft_public147 p ON p.draft_id=d.id JOIN merchant_draft_brand143 b ON b.draft_id=d.id JOIN professionals pro ON pro.user_id=d.owner_user_id JOIN users u ON u.id=d.owner_user_id WHERE d.id=? AND d.plan_kind='simple' AND b.subscription_request='simple' AND p.state IN ('pending','active') AND pro.blocked=0 AND pro.admission_status='approved' AND u.is_active=1",(draft_id,)).fetchone()
+                if not row:raise HTTPException(400,"Comércio não elegível.")
+                conn.execute("UPDATE merchant_draft_public147 SET state='active',valid_until=? WHERE draft_id=?",(valid_until,draft_id))
+            elif action=="pause":conn.execute("UPDATE merchant_draft_public147 SET state='paused' WHERE draft_id=?",(draft_id,))
+            else:raise HTTPException(400,"Ação inválida.")
+            conn.commit()
+        finally:conn.close()
+        return RedirectResponse("/admin/mini-cardapios147",303,headers=headers)
+
+    @app.get("/mini/{draft_id}")
+    def public_menu(request:Request,draft_id:str):
+        conn=db()
+        try:
+            draft=public_shop(conn,draft_id)
+            brand=conn.execute("SELECT * FROM merchant_draft_brand143 WHERE draft_id=?",(draft_id,)).fetchone()
+            products=conn.execute("SELECT * FROM merchant_draft_products143 WHERE draft_id=? ORDER BY category,subcategory,created_at",(draft_id,)).fetchall()
+            return templates.TemplateResponse("merchant_mini_preview147.html",{"request":request,"draft":draft,"brand":brand,"products":products,"is_public":True,"image_base":"/mini/"+draft_id},headers=headers)
+        finally:conn.close()
+
+    @app.get("/mini/{draft_id}/produto/{product_id}/foto")
+    def public_product_photo(request:Request,draft_id:str,product_id:str):
+        conn=db()
+        try:
+            public_shop(conn,draft_id)
+            row=conn.execute("SELECT f.jpeg_b64 FROM merchant_draft_photos143 f JOIN merchant_draft_products143 p ON p.id=f.product_id WHERE p.id=? AND p.draft_id=?",(product_id,draft_id)).fetchone()
+            if not row:raise HTTPException(404)
+            return Response(base64.b64decode(row["jpeg_b64"]),media_type="image/jpeg",headers=headers)
+        finally:conn.close()
+
+    @app.get("/mini/{draft_id}/identidade/{kind}")
+    def public_brand_photo(request:Request,draft_id:str,kind:str):
+        if kind not in ("logo","cover"):raise HTTPException(404)
+        conn=db()
+        try:
+            public_shop(conn,draft_id)
+            row=conn.execute("SELECT * FROM merchant_draft_brand143 WHERE draft_id=?",(draft_id,)).fetchone()
+            value=row[kind+"_b64"] if row else ""
+            if not value:raise HTTPException(404)
+            return Response(base64.b64decode(value),media_type="image/jpeg",headers=headers)
         finally:conn.close()
 
     @app.post(base+"/{draft_id}/perfil")
@@ -94,28 +298,45 @@ def install(g):
         if not number or not clean or display_mode not in ("profile","gallery","catalog"):raise HTTPException(400,"Dados inválidos.")
         conn=db()
         try:
-            owned(conn,owner,draft_id)
+            previous=owned(conn,owner,draft_id)
+            if previous["plan_kind"]!=plan_kind:
+                conn.execute("UPDATE merchant_draft_public147 SET state='paused',valid_until='' WHERE draft_id=?",(draft_id,))
+                conn.execute("UPDATE merchant_draft_brand143 SET subscription_request='' WHERE draft_id=?",(draft_id,))
             conn.execute("UPDATE merchant_drafts143 SET name=?,phone=?,display_mode=?,description=?,plan_kind=? WHERE id=? AND owner_user_id=?",(clean,"55"+number,display_mode,description.strip()[:1200],plan_kind,draft_id,owner));conn.commit()
         finally:conn.close()
         return RedirectResponse(base+"/"+draft_id,303,headers=headers)
 
+    @app.get(base+"/{draft_id}/produto/{product_id}/foto")
+    def get_photo(request:Request,draft_id:str,product_id:str):
+        owner=uid(request);conn=db()
+        try:
+            product_owned(conn,owner,draft_id,product_id)
+            row=conn.execute("SELECT jpeg_b64 FROM merchant_draft_photos143 WHERE product_id=?",(product_id,)).fetchone()
+            if not row:raise HTTPException(404,"Foto não encontrada.")
+            return Response(base64.b64decode(row["jpeg_b64"]),media_type="image/jpeg",headers={**headers,"X-Content-Type-Options":"nosniff"})
+        finally:conn.close()
+
     @app.post(base+"/{draft_id}/produto")
-    def save(request:Request,draft_id:str,name:str=Form(...),value:str=Form(...),unit:str=Form("unit"),category:str=Form("Geral"),subcategory:str=Form(""),description:str=Form(""),product_id:str=Form(""),photo:UploadFile|None=File(None)):
+    def save(request:Request,draft_id:str,name:str=Form(...),value:str=Form(...),unit:str=Form("unit"),category:str=Form("Geral"),subcategory:str=Form(""),description:str=Form(""),product_id:str=Form(""),photo:UploadFile|None=File(None),remove_photo:int=Form(0)):
         owner=uid(request);clean=name.strip()[:140];cents=price(value)
         if not clean or unit not in ("unit","kg"):raise HTTPException(400,"Nome ou unidade inválida.")
         conn=db()
         try:
             draft=owned(conn,owner,draft_id)
             old=product_owned(conn,owner,draft_id,product_id) if product_id else None
-            # Draft-only images are not uploaded to the public uploads directory.
-            # The photo field is omitted from this pilot until private storage is available.
-            if photo and photo.filename:raise HTTPException(400,"Fotos privadas ainda não estão habilitadas.")
-            image=old["image_filename"] if old else ""
+            encoded=encode_photo(photo.file.read(MAX_PHOTO_BYTES+1)) if photo and photo.filename else None
+            image="private-jpeg" if encoded else ("" if remove_photo else (old["image_filename"] if old else ""))
+            product_id=product_id if old else secrets.token_urlsafe(18)
             args=(clean,cents,unit,category.strip()[:80] or "Geral",subcategory.strip()[:80],description.strip()[:4000],image)
             if old:
                 conn.execute("UPDATE merchant_draft_products143 SET name=?,price_cents=?,unit=?,category=?,subcategory=?,description=?,image_filename=? WHERE id=? AND draft_id=?",(*args,product_id,draft_id))
             else:
-                conn.execute("INSERT INTO merchant_draft_products143(id,draft_id,name,price_cents,unit,category,subcategory,description,image_filename,created_at) VALUES(?,?,?,?,?,?,?,?,?,?)",(secrets.token_urlsafe(18),draft_id,*args,g["now_iso"]()))
+                conn.execute("INSERT INTO merchant_draft_products143(id,draft_id,name,price_cents,unit,category,subcategory,description,image_filename,created_at) VALUES(?,?,?,?,?,?,?,?,?,?)",(product_id,draft_id,*args,g["now_iso"]()))
+            if encoded:
+                conn.execute("DELETE FROM merchant_draft_photos143 WHERE product_id=?",(product_id,))
+                conn.execute("INSERT INTO merchant_draft_photos143(product_id,jpeg_b64) VALUES(?,?)",(product_id,encoded))
+            elif remove_photo:
+                conn.execute("DELETE FROM merchant_draft_photos143 WHERE product_id=?",(product_id,))
             conn.commit()
         finally:conn.close()
         return RedirectResponse(base+"/"+draft_id,303,headers=headers)
