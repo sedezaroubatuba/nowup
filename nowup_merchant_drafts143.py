@@ -3,9 +3,12 @@ No publication, checkout, billing, claim or ownership transfer in this pilot.
 """
 import re
 import secrets
+import base64
+from io import BytesIO
+from PIL import Image, ImageOps, UnidentifiedImageError
 from decimal import Decimal
 from fastapi import Request, Form, File, UploadFile, HTTPException
-from fastapi.responses import RedirectResponse
+from fastapi.responses import RedirectResponse, Response
 
 PLAN_TYPES = ('simple', 'showcase', 'complete')
 PLAN_LABELS = {'simple':'Cardápio Simples Lojista', 'showcase':'Cardápio Simples + Vitrine', 'complete':'NowUp Completo'}
@@ -27,6 +30,9 @@ def migrate(conn):
       category TEXT NOT NULL DEFAULT 'Geral', subcategory TEXT NOT NULL DEFAULT '',
       description TEXT NOT NULL DEFAULT '', image_filename TEXT NOT NULL DEFAULT '',
       created_at TEXT NOT NULL)""")
+    conn.execute("""CREATE TABLE IF NOT EXISTS merchant_draft_photos143 (
+      product_id TEXT PRIMARY KEY REFERENCES merchant_draft_products143(id) ON DELETE CASCADE,
+      jpeg_b64 TEXT NOT NULL)""")
     conn.execute("CREATE INDEX IF NOT EXISTS idx_merchant_drafts143_owner ON merchant_drafts143(owner_user_id)")
     conn.execute("CREATE INDEX IF NOT EXISTS idx_merchant_draft_products143_draft ON merchant_draft_products143(draft_id)")
 
@@ -47,6 +53,24 @@ def price(raw):
     cents=int(Decimal(clean)*100)
     if cents<=0:raise HTTPException(400,"Preço deve ser maior que zero.")
     return cents
+
+MAX_PHOTO_BYTES = 8 * 1024 * 1024
+
+def encode_photo(raw):
+    if not raw or len(raw) > MAX_PHOTO_BYTES:
+        raise HTTPException(400, "Envie uma foto de até 8 MB.")
+    try:
+        with Image.open(BytesIO(raw)) as source:
+            if source.format not in ("JPEG", "PNG", "WEBP") or source.width * source.height > 24000000:
+                raise ValueError("unsupported image")
+            image = ImageOps.exif_transpose(source)
+            image.thumbnail((800, 800))
+            image = image.convert("RGB")
+            output = BytesIO()
+            image.save(output, format="JPEG", quality=82, optimize=True)
+        return base64.b64encode(output.getvalue()).decode("ascii")
+    except (OSError, ValueError, Image.DecompressionBombError, UnidentifiedImageError):
+        raise HTTPException(400, "Foto inválida. Use JPG, PNG ou WebP.")
 
 def install(g):
     app=g["app"];db=g["db"];require_user=g["require_user"];templates=g["templates"]
@@ -99,23 +123,37 @@ def install(g):
         finally:conn.close()
         return RedirectResponse(base+"/"+draft_id,303,headers=headers)
 
+    @app.get(base+"/{draft_id}/produto/{product_id}/foto")
+    def get_photo(request:Request,draft_id:str,product_id:str):
+        owner=uid(request);conn=db()
+        try:
+            product_owned(conn,owner,draft_id,product_id)
+            row=conn.execute("SELECT jpeg_b64 FROM merchant_draft_photos143 WHERE product_id=?",(product_id,)).fetchone()
+            if not row:raise HTTPException(404,"Foto não encontrada.")
+            return Response(base64.b64decode(row["jpeg_b64"]),media_type="image/jpeg",headers={**headers,"X-Content-Type-Options":"nosniff"})
+        finally:conn.close()
+
     @app.post(base+"/{draft_id}/produto")
-    def save(request:Request,draft_id:str,name:str=Form(...),value:str=Form(...),unit:str=Form("unit"),category:str=Form("Geral"),subcategory:str=Form(""),description:str=Form(""),product_id:str=Form(""),photo:UploadFile|None=File(None)):
+    def save(request:Request,draft_id:str,name:str=Form(...),value:str=Form(...),unit:str=Form("unit"),category:str=Form("Geral"),subcategory:str=Form(""),description:str=Form(""),product_id:str=Form(""),photo:UploadFile|None=File(None),remove_photo:int=Form(0)):
         owner=uid(request);clean=name.strip()[:140];cents=price(value)
         if not clean or unit not in ("unit","kg"):raise HTTPException(400,"Nome ou unidade inválida.")
         conn=db()
         try:
             draft=owned(conn,owner,draft_id)
             old=product_owned(conn,owner,draft_id,product_id) if product_id else None
-            # Draft-only images are not uploaded to the public uploads directory.
-            # The photo field is omitted from this pilot until private storage is available.
-            if photo and photo.filename:raise HTTPException(400,"Fotos privadas ainda não estão habilitadas.")
-            image=old["image_filename"] if old else ""
+            encoded=encode_photo(photo.file.read(MAX_PHOTO_BYTES+1)) if photo and photo.filename else None
+            image="private-jpeg" if encoded else ("" if remove_photo else (old["image_filename"] if old else ""))
+            product_id=product_id if old else secrets.token_urlsafe(18)
             args=(clean,cents,unit,category.strip()[:80] or "Geral",subcategory.strip()[:80],description.strip()[:4000],image)
             if old:
                 conn.execute("UPDATE merchant_draft_products143 SET name=?,price_cents=?,unit=?,category=?,subcategory=?,description=?,image_filename=? WHERE id=? AND draft_id=?",(*args,product_id,draft_id))
             else:
-                conn.execute("INSERT INTO merchant_draft_products143(id,draft_id,name,price_cents,unit,category,subcategory,description,image_filename,created_at) VALUES(?,?,?,?,?,?,?,?,?,?)",(secrets.token_urlsafe(18),draft_id,*args,g["now_iso"]()))
+                conn.execute("INSERT INTO merchant_draft_products143(id,draft_id,name,price_cents,unit,category,subcategory,description,image_filename,created_at) VALUES(?,?,?,?,?,?,?,?,?,?)",(product_id,draft_id,*args,g["now_iso"]()))
+            if encoded:
+                conn.execute("DELETE FROM merchant_draft_photos143 WHERE product_id=?",(product_id,))
+                conn.execute("INSERT INTO merchant_draft_photos143(product_id,jpeg_b64) VALUES(?,?)",(product_id,encoded))
+            elif remove_photo:
+                conn.execute("DELETE FROM merchant_draft_photos143 WHERE product_id=?",(product_id,))
             conn.commit()
         finally:conn.close()
         return RedirectResponse(base+"/"+draft_id,303,headers=headers)
