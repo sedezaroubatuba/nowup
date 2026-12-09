@@ -59,3 +59,16 @@ def test_photo_validation_and_private_storage():
     with pytest.raises(HTTPException):product_owned(c,2,"a","p")
     c.execute("DELETE FROM merchant_draft_products143 WHERE id='p'")
     assert not c.execute("SELECT * FROM merchant_draft_photos143").fetchall()
+
+
+def test_daily_report_isolated_and_filtered():
+    from nowup_merchant_drafts143 import daily_sales
+    c=sqlite3.connect(":memory:");c.row_factory=sqlite3.Row
+    c.execute("CREATE TABLE users(id INTEGER PRIMARY KEY)");c.execute("INSERT INTO users VALUES(1)")
+    migrate(c);migrate(c)
+    for d in ("a","b"):
+        c.execute("INSERT INTO merchant_drafts143(id,owner_user_id,name,phone,created_at) VALUES(?,1,'Loja','5512999999999','today')",(d,))
+    c.executemany("INSERT INTO merchant_draft_sales143 VALUES(?,?,?,?,?)",[("1","a","2026-12-01",1000,"now"),("2","a","2026-12-01",2500,"now"),("3","b","2026-12-01",5000,"now"),("4","a","2026-11-30",9000,"now")])
+    rows=daily_sales(c,"a","2026-12")
+    assert len(rows)==1 and rows[0]["count"]==2 and rows[0]["total"]==3500
+    with pytest.raises(HTTPException):daily_sales(c,"a","2026-13")
