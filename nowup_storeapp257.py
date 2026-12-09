@@ -202,10 +202,7 @@ def install(g):
         if len(address)>300 or len(neighborhood)>120 or len(address_reference)>220 or len(notes)>500:raise HTTPException(400,'Revise o tamanho dos dados do pedido')
         conn=g['db']()
         try:
-            setting=conn.execute('SELECT whatsapp,mode FROM store_menu257 WHERE professional_id=?',(p['id'],)).fetchone()
-            mode='whatsapp' # Independent menu always hands the order to WhatsApp.
-            if mode=='both':mode='whatsapp'
-            number=phone((setting['whatsapp'] if setting and setting['whatsapp'] else p['whatsapp'])) if mode!='panel' else ''
+            # The store's current checkout choice is resolved after the locked read.
             from nowup_checkout229 import begin_checkout,remember_checkout
             identity=user['id'] if user and user['role']=='customer' else 0
             if not re.fullmatch(r'[A-Za-z0-9_-]{16,128}',request_key):raise HTTPException(400,'Atualize o carrinho antes de enviar.')
@@ -220,8 +217,10 @@ def install(g):
             fresh=conn.execute("SELECT p.* FROM professionals p JOIN users u ON u.id=p.user_id WHERE p.id=? AND p.blocked=0 AND p.admission_status='approved' AND p.plan_active IN ('cardapio','completo') AND p.is_premium=1 AND p.offer_mode IN ('menu','catalog') AND u.is_active=1"+lock,(p['id'],)).fetchone()
             if not fresh:raise HTTPException(409,'Loja indisponível')
             p=dict(fresh)
-            from nowup_checkout_mode546 import mode_for, status_for
+            from nowup_checkout_mode546 import mode_for, status_for, contact
             checkout_mode=mode_for(conn,p,True)
+            mode='whatsapp' if checkout_mode=='whatsapp' else 'panel'
+            number=contact(conn,p,True) if checkout_mode=='whatsapp' else ''
             clean,subtotal,fee,area,total,change=validate(g,conn,p,cart_json,fulfillment_type,payment_method,address,neighborhood,change_for,scheduled_for380)
         except Exception:
             conn.close();raise
@@ -254,7 +253,7 @@ def install(g):
                 snapshot(conn,item.lastrowid,product)
                 for option in chosen:conn.execute('INSERT INTO order_item_options(order_item_id,option_id,option_name,price_cents) VALUES(?,?,?,?)',(item.lastrowid,option['id'],option['name'],option['price_cents']))
             if checkout_mode!='whatsapp':
-                conn.execute('INSERT INTO notifications(user_id,title,message,link,created_at) VALUES(?,?,?,?,?)',(p['user_id'],'Novo pedido no NowUp',code+' — '+name,'/painel/cardapio/pedidos' if mode=='whatsapp' else '/painel#pedido-'+str(oid),created))
+                conn.execute('INSERT INTO notifications(user_id,title,message,link,created_at) VALUES(?,?,?,?,?)',(p['user_id'],'Novo pedido no NowUp',code+' — '+name,'/painel/cardapio/pedidos',created))
                 g['nowup_push75'].enqueue_on_connection(conn,p['user_id'],oid)
             if fulfillment_type=='delivery' and save_address:
                 conn.execute("UPDATE users SET address=?,neighborhood=?,address_reference=? WHERE id=? AND role='customer'",(address.strip(),area,address_reference.strip(),identity))
@@ -268,7 +267,7 @@ def install(g):
             result['confirmed']=True
             result['path']='/p/'+slug
             result['payment_method']=payment_method
-            result['receipt']['status']='Pedido enviado — aguardando revisão e aceite da loja'
+            result['receipt']['status']='Envie o pedido pelo WhatsApp para concluir' if checkout_mode=='whatsapp' else 'Pedido enviado — aguardando revisão e aceite da loja'
             from nowup_menu_origin355 import email_origin
             base=email_origin() or str(request.base_url).rstrip('/')
             result['order_url']=base+result['redirect']
@@ -290,7 +289,7 @@ def install(g):
             if fashion385:
                 result['message']='Olá! Quero confirmar a disponibilidade e separar estas peças para retirada ou entrega.\n\n'+message+'\nPagamento a combinar pelo WhatsApp.'
             result['receipt']['order_url']=result['order_url']
-            if mode!='panel':result['whatsapp_url']='https://wa.me/'+number+'?text='+quote(result['message'],safe='')
+            if checkout_mode=='whatsapp':result['whatsapp_url']='https://wa.me/'+number+'?text='+quote(result['message'],safe='')
             conn.execute('INSERT INTO store_dispatch257(order_id,response) VALUES(?,?)',(oid,json.dumps(result,ensure_ascii=False)))
             conn.commit()
             immediate_payment398(g,conn,result,token)
