@@ -55,7 +55,8 @@ def install(g):
         available = bool(re.fullmatch(r'55\d{10,11}', number))
         paid = g['nowup_notinha401'].payment_checked(c, order)
         now = datetime.now(timezone.utc)
-        payload = dict(status=order['status'], server_now=now.isoformat(), deadline=deadline(order).isoformat(), available=available and not paid, eligible=available and not paid and order['status']=='new' and now>=deadline(order))
+        fallback=dict(order).get('checkout_mode546','legacy') in ('hybrid','legacy')
+        payload = dict(status=order['status'], server_now=now.isoformat(), deadline=deadline(order).isoformat(), available=available and not paid and (fallback or order['status']=='whatsapp_finalized'), eligible=fallback and available and not paid and order['status']=='new' and now>=deadline(order))
         if order['status']=='whatsapp_finalized':
             from nowup_notinha401 import receipt
             message = 'Olá, ' + greeting() + '! Quero finalizar pelo WhatsApp o mesmo pedido ' + order['order_code'] + '.\n\n' + receipt(c, dict(order, display_name=c.execute('SELECT display_name FROM professionals WHERE id=?',(order['professional_id'],)).fetchone()[0]), g['ORDER_STATUS_LABELS']) + '\n\nEste pedido será finalizado pelo WhatsApp. Aceite e pagamento bloqueados no NowUp.'
@@ -85,6 +86,7 @@ def install(g):
             changed = c.execute("UPDATE orders SET status='whatsapp_finalized',whatsapp_opened=1,updated_at=? WHERE id=? AND status='new'", (stamp, order['id'])).rowcount
             if changed != 1: raise HTTPException(409, 'O pedido foi atualizado. Confira o status.')
             c.execute('INSERT INTO order_status_history(order_id,status,created_at) VALUES(?,?,?)',(order['id'],'whatsapp_finalized',stamp))
+            __import__('nowup_inventory391').order_status(c,order['id'],'cancelled')
             c.execute('DELETE FROM push_jobs WHERE order_id=?',(order['id'],))
             c.execute('INSERT INTO notifications(user_id,title,message,link,created_at) VALUES(?,?,?,?,?)',(order['owner434'],'Atendimento pelo WhatsApp',order['order_code']+' — cliente escolheu finalizar pelo WhatsApp. Pedido bloqueado no NowUp.','/painel?abrir_pedido='+str(order['id']),stamp))
             c.commit()

@@ -164,7 +164,7 @@ body.public-profile-area :focus-visible {outline:3px solid #08a5d0;outline-offse
 <span>Total <small data-fee-note></small></span>
 <b data-dialog-total>R$ 0,00</b>
 </div>
-<button class="btn primary full-btn">{{'Enviar pedido pelo WhatsApp' if store_whatsapp257 else 'Enviar pedido pelo NowUp'}}</button>
+<button class="btn primary full-btn">{{'Continuar para enviar pedido ao WhatsApp' if pro.checkout_mode546=='whatsapp' else 'Enviar pedido pelo NowUp'}}</button>
 </form>
 </dialog>
 <footer class="nu83-cart-dock" hidden><button type="button" data-cart-summary><span>🛒 <span data-cart-count>0 itens</span></span><strong>Ver carrinho · <span data-dock-total>R$ 0,00</span></strong></button></footer></section>

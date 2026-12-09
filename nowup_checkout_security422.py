@@ -57,7 +57,7 @@ def check_store(request, store_id):
             raise HTTPException(400, 'A loja informada não corresponde ao cardápio.')
 
 
-def initial_status(method): return WAITING if method == 'pix' else 'new'
+def initial_status(method): return 'new'
 
 
 def check_totals(subtotal, fee, total):
