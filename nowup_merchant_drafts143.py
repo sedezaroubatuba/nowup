@@ -11,6 +11,7 @@ from datetime import date, datetime
 from zoneinfo import ZoneInfo
 from fastapi import Request, Form, File, UploadFile, HTTPException
 from fastapi.responses import RedirectResponse, Response
+import nowup_mini_demos20261210 as mini_demos
 
 PLAN_TYPES = ('simple', 'showcase', 'complete')
 PLAN_LABELS = {'simple':'Cardápio Simples Lojista', 'showcase':'Catálogo Simples + Vitrine', 'complete':'NowUp Completo'}
@@ -162,7 +163,7 @@ def showcase_list(conn,city,q="",category="",open_now=""):
                 products=conn.execute("SELECT name,category,subcategory FROM merchant_draft_products143 WHERE draft_id=?",(item["id"],)).fetchall()
                 if not any(query in normalize(" ".join(p[k] for k in ("name","category","subcategory"))) for p in products):continue
         out.append(item)
-    return out
+    return out+mini_demos.listing(conn,city,q,category,open_now)
 
 def showcase_categories(conn,city,settings,existing):
     from nowup_marketplace532 import configuration,BY_SLUG
@@ -306,7 +307,7 @@ def install(g):
         require_user(request,"admin");conn=db()
         try:
             rows=approval_queue(conn)
-            return templates.TemplateResponse("merchant_mini_admin147.html",{"request":request,"rows":rows,"today":today_br().isoformat(),"showcase_categories":conn.execute("SELECT slug,name FROM categories WHERE active=1 ORDER BY name").fetchall()},headers=headers)
+            return templates.TemplateResponse("merchant_mini_admin147.html",{"request":request,"rows":rows,"demo_rows":mini_demos.admin_rows(conn),"today":today_br().isoformat(),"showcase_categories":conn.execute("SELECT slug,name FROM categories WHERE active=1 ORDER BY name").fetchall()},headers=headers)
         finally:conn.close()
 
     @app.post("/admin/mini-cardapios147/{draft_id}")
@@ -331,10 +332,23 @@ def install(g):
         finally:conn.close()
         return RedirectResponse("/admin/mini-cardapios147",303,headers=headers)
 
+    @app.post("/admin/mini-demonstracoes20261210/{draft_id}")
+    def toggle_demo(request:Request,draft_id:str,action:str=Form(...)):
+        require_user(request,"admin")
+        if not mini_demos.find(draft_id) or action not in ("enable","disable"):raise HTTPException(400,"Demonstração inválida.")
+        conn=db()
+        try:
+            mini_demos.set_enabled(conn,draft_id,action=="enable");conn.commit()
+        finally:conn.close()
+        return RedirectResponse("/admin/mini-cardapios147",303,headers=headers)
+
     @app.get("/mini/{draft_id}")
     def public_menu(request:Request,draft_id:str):
         conn=db()
         try:
+            if mini_demos.find(draft_id):
+                if not mini_demos.enabled(conn,draft_id):raise HTTPException(404,"Demonstração indisponível.")
+                return templates.TemplateResponse("merchant_mini_preview147.html",{"request":request,**mini_demos.context(draft_id)},headers=headers)
             draft=public_shop(conn,draft_id)
             brand=conn.execute("SELECT * FROM merchant_draft_brand143 WHERE draft_id=?",(draft_id,)).fetchone()
             products=conn.execute("SELECT * FROM merchant_draft_products143 WHERE draft_id=? ORDER BY category,subcategory,created_at",(draft_id,)).fetchall()
@@ -345,6 +359,11 @@ def install(g):
     def public_product_photo(request:Request,draft_id:str,product_id:str):
         conn=db()
         try:
+            if mini_demos.find(draft_id):
+                if not mini_demos.enabled(conn,draft_id) or not re.fullmatch(r"[0-9]{1,2}",product_id):raise HTTPException(404)
+                photo=mini_demos.svg(draft_id,"product",int(product_id))
+                if not photo:raise HTTPException(404)
+                return Response(photo,media_type="image/svg+xml",headers={**headers,"X-Content-Type-Options":"nosniff","Content-Security-Policy":"default-src 'none'; style-src 'unsafe-inline'"})
             public_shop(conn,draft_id)
             row=conn.execute("SELECT f.jpeg_b64 FROM merchant_draft_photos143 f JOIN merchant_draft_products143 p ON p.id=f.product_id WHERE p.id=? AND p.draft_id=?",(product_id,draft_id)).fetchone()
             if not row:raise HTTPException(404)
@@ -356,6 +375,9 @@ def install(g):
         if kind not in ("logo","cover"):raise HTTPException(404)
         conn=db()
         try:
+            if mini_demos.find(draft_id):
+                if not mini_demos.enabled(conn,draft_id):raise HTTPException(404)
+                return Response(mini_demos.svg(draft_id,kind),media_type="image/svg+xml",headers={**headers,"X-Content-Type-Options":"nosniff","Content-Security-Policy":"default-src 'none'; style-src 'unsafe-inline'"})
             public_shop(conn,draft_id)
             row=conn.execute("SELECT * FROM merchant_draft_brand143 WHERE draft_id=?",(draft_id,)).fetchone()
             value=row[kind+"_b64"] if row else ""
