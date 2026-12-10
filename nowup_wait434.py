@@ -30,10 +30,23 @@ def endpoint(order):
     order = dict(order)
     return ('/p/' + quote(order['slug'], safe='') if order.get('order_origin') == 'external' else '') + '/pedido/' + order['tracking_token'] + '/espera434'
 
+def buyer_contact(order):
+    """Contact for the authenticated merchant's own order templates only."""
+    order = dict(order)
+    if order.get('status') in ('cancelled', 'rejected'):
+        return None
+    number = re.sub(r'\D', '', str(order.get('customer_phone') or ''))
+    if len(number) in (10, 11):
+        number = '55' + number
+    if not re.fullmatch(r'55\d{10,11}', number):
+        return None
+    message = 'Olá! Aqui é a loja do seu pedido ' + str(order.get('order_code') or ('#' + str(order['id']))) + ' feito pelo NowUp. Gostaria de falar sobre seu atendimento.'
+    return {'number': '+' + number, 'url': 'https://wa.me/' + number + '?text=' + quote(message, safe='')}
+
 def install(g):
     app = g['app']
     g['ORDER_STATUS_LABELS']['whatsapp_finalized'] = 'Em atendimento pelo WhatsApp'
-    g['templates'].env.globals.update(wait_deadline434=lambda o: deadline(o).isoformat(), wait_endpoint434=endpoint)
+    g['templates'].env.globals.update(wait_deadline434=lambda o: deadline(o).isoformat(), wait_endpoint434=endpoint, buyer_contact434=buyer_contact)
 
     def owned(request, c, token='', slug='', order_id=0):
         if slug:

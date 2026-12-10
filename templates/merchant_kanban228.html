@@ -16,6 +16,7 @@
 <article class="mk228-card" data-card228 data-search228="{{order.order_code}} {{order.id}} {{order.customer_name}}" data-status228="{{order.status}}">
 <div class="mk228-card-top"><b>{{order.order_code or ('#' ~ order.id)}}</b><time datetime="{{order.created_at}}">{{order.local_time}}</time></div>
 <h4>{{order.customer_name or 'Cliente'}}</h4>
+{% include 'merchant_contact546.html' %}
 <p>{{'Entrega' if order.fulfillment_type=='delivery' else 'Retirada no local'}}{% if order.neighborhood and order.fulfillment_type=='delivery' %} • {{order.neighborhood}}{% endif %}</p>
 <span class="mk228-status">{{{'reviewing':'Em revisão','awaiting_approval':'Aguardando cliente','revision_approved':'Revisão aprovada'}.get(order.status,status_labels.get(order.status,order.status))}}</span>{% if order.previous_day %}<span class="mk228-previous">De outro dia</span>{% endif %}
 {% with review_customer=false %}{% include 'order_wait434.html' %}{% endwith %}

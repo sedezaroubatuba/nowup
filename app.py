@@ -3475,7 +3475,7 @@ def pro_kanban228(request: Request):
             raise HTTPException(404,"Loja não encontrada")
         lower,upper=order_day_bounds(datetime.now(SAO_PAULO_TZ).date())
         kanban=nowup_merchant228.board(conn,p["id"],lower,upper,SAO_PAULO_TZ)
-        return templates.TemplateResponse("merchant_kanban228.html",{"request":request,"kanban":kanban,"status_labels":ORDER_STATUS_LABELS},headers={"Cache-Control":"private, no-store"})
+        return templates.TemplateResponse("merchant_kanban228.html",{"request":request,"user":u,"kanban":kanban,"status_labels":ORDER_STATUS_LABELS},headers={"Cache-Control":"private, no-store"})
     finally:
         conn.close()
 
