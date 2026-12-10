@@ -70,7 +70,7 @@ def register(app, db, public_business_scope, shop_status):
     from fastapi.responses import JSONResponse
 
     @app.get('/api/busca177')
-    def search(request: Request,q: str='',city: str='',category: str='',open_now: str=''):
+    def search(request: Request,q: str='',city: str='',category: str='',open_now: str='',store: str='',store_category: str=''):
         tokens=search_words(q[:80])[:8];query=' '.join(tokens)
         if len(query)<2 or not tokens:
             return JSONResponse({'products':[],'stores':[]},headers={'Cache-Control':'no-store'})
@@ -82,6 +82,13 @@ def register(app, db, public_business_scope, shop_status):
             scope="p.blocked=0 AND p.admission_status='approved' AND "+public_business_scope()
             params=[]
             city_key=normalize(city)
+            def same_city(value):
+                key=normalize(value)
+                return key==city_key or key in (city_key+' sp',city_key+'/sp',city_key+' - sp',city_key+' sao paulo')
+            category=store_category or category
+            if store:
+                scope+=' AND p.slug=?'
+                params.append(store[:150])
             if category:
                 scope+=' AND EXISTS(SELECT 1 FROM professional_categories pc JOIN categories c ON c.id=pc.category_id WHERE pc.professional_id=p.id AND c.active=1 AND c.slug=?)'
                 params.append(category[:100])
@@ -100,7 +107,7 @@ def register(app, db, public_business_scope, shop_status):
             products=[]
             for row in conn.execute(product_sql,params):
                 r=dict(row)
-                if normalize(r['city']) != city_key or not is_vitrine_product(r):
+                if not same_city(r['city']) or not is_vitrine_product(r):
                     continue
                 if open_now=='1' and not shop_status(r)['open']:
                     continue
@@ -119,7 +126,7 @@ def register(app, db, public_business_scope, shop_status):
                 category_terms.setdefault(cat['professional_id'],[]).append(cat['name']+' '+aliases)
             for row in conn.execute('SELECT p.* FROM professionals p WHERE '+scope,params):
                 r=dict(row)
-                if normalize(r['city']) != city_key or not matches(r['display_name'],r['description'],r['services'],' '.join(category_terms.get(r['id'],[]))):
+                if not same_city(r['city']) or not matches(r['display_name'],r['description'],r['services'],' '.join(category_terms.get(r['id'],[]))):
                     continue
                 status=shop_status(r)
                 if open_now=='1' and not status['open']:
@@ -135,6 +142,13 @@ def register(app, db, public_business_scope, shop_status):
                     'price_cents':item['price'],
                     'image':image(r['image_filename']),'open':bool(status['open']),
                     'url':'/p/'+quote(r['store_slug'],safe='')+'/menu?produto='+str(r['id'])+'#produto-'+str(r['id'])})
-            return JSONResponse({'products':payload,'stores':[{'name':r['display_name'],'city':r['city'],'open':bool(status['open']),
-                'image':image(r['cover_filename'] or r['avatar_filename']),'url':'/p/'+quote(r['slug'],safe='')} for r,status in stores[:15]]},headers={'Cache-Control':'no-store'})
+            store_payload=[{'name':r['display_name'],'city':r['city'],'open':bool(status['open']),
+                'image':image(r['cover_filename'] or r['avatar_filename']),'url':'/p/'+quote(r['slug'],safe='')} for r,status in stores[:15]]
+            if not store:
+                from nowup_merchant_drafts143 import showcase_list
+                for mini in showcase_list(conn,city,q,category,open_now):
+                    ident=quote(mini['id'],safe='')
+                    store_payload.append({'name':mini['name'],'city':mini['city'] or mini['owner_city'],'open':bool(mini['is_open']),
+                        'image':'/mini/'+ident+'/identidade/logo' if mini['has_logo'] else '', 'url':'/mini/'+ident})
+            return JSONResponse({'products':payload,'stores':store_payload[:30]},headers={'Cache-Control':'no-store'})
         finally:conn.close()
