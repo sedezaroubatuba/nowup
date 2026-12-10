@@ -83,9 +83,9 @@ def listing(conn,city,q="",category="",open_now=""):
     result=[]
     for k,d in DEMO.items():
         draft_id=PREFIX+k
-        if not enabled(conn,draft_id) or (category and category!=d[1]):continue
+        if category and category!=d[1]:continue
         cat=conn.execute("SELECT name FROM categories WHERE slug=? AND active=1",(d[1],)).fetchone()
-        if not cat:continue
+        if not cat or not enabled(conn,draft_id):continue
         if q and normalize(q) not in normalize(" ".join([d[0],d[2],cat["name"]]+[p[1] for p in d[6]])):continue
         result.append(dict(id=draft_id,name=d[0]+" · DEMO",description=d[2],city="Ubatuba",is_open=True,has_logo=True,category_slug=d[1],category_name=cat["name"],owner_city="Ubatuba",is_demo=True))
     return result
