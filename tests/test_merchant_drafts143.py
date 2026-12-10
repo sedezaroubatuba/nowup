@@ -239,3 +239,19 @@ def test_catalog_consultation_price_optional_and_no_cart(tmp_path):
     assert 'class="qty"' not in gallery and 'id="send"' not in gallery
     private=render('gallery',False)
     assert 'class="contact"' not in private and 'data-share-group="Novidades"' not in private
+
+
+def test_mini_editor_photo_section_and_crop_assets():
+    from pathlib import Path
+    from jinja2 import Environment
+    source=Path("templates/merchant_draft_editor143.html").read_text(encoding="utf-8")
+    Environment().parse(source)
+    assert 'id="catalogo-fotos"' in source
+    assert 'fields(gallery=True)' in source
+    assert 'name="catalog_only" value="1"' in source
+    assert '/static/photo-preview-20261209.js' in source
+    assert '/static/photo-preview-20261209.css' in source
+    js=Path("static/photo-preview-20261209.js").read_text(encoding="utf-8")
+    assert 'data-zoom' in js and 'data-confirm' in js and 'data-fit' in js
+    assert 'pointermove' in js and 'toBlob' in js
+    assert 'showThumb(input,cropped)' in js
