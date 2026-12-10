@@ -83,11 +83,23 @@ def listing(conn,city,q="",category="",open_now=""):
     result=[]
     for k,d in DEMO.items():
         draft_id=PREFIX+k
-        if category and category!=d[1]:continue
-        cat=conn.execute("SELECT name FROM categories WHERE slug=? AND active=1",(d[1],)).fetchone()
-        if not cat or not enabled(conn,draft_id):continue
+        if not enabled(conn,draft_id):continue
+        # Map newer demo segments to the existing legacy marketplace categories.
+        aliases={"lanchonete":"restaurantes-e-lanchonetes","hamburgueria":"lanches-e-pizzarias","pizzaria":"lanches-e-pizzarias","roupas-e-calcados":"lojas-de-vestuario","acai":"doces-e-sorveterias"}
+        slug=d[1]
+        cat=conn.execute("SELECT slug,name,active FROM categories WHERE slug=?",(slug,)).fetchone()
+        if not cat and slug in aliases:
+            cat=conn.execute("SELECT slug,name,active FROM categories WHERE slug=?",(aliases[slug],)).fetchone()
+        if not cat:continue
+        slug=cat["slug"]
+        # Inactive clothing is a labelled demo in the unfiltered directory only.
+        # Never activate or expose the inactive category as a selectable filter.
+        if not cat["active"]:
+            if k!="estilo-urbano" or category:continue
+            slug=""
+        if category and category!=slug:continue
         if q and normalize(q) not in normalize(" ".join([d[0],d[2],cat["name"]]+[p[1] for p in d[6]])):continue
-        result.append(dict(id=draft_id,name=d[0]+" · DEMO",description=d[2],city="Ubatuba",is_open=True,has_logo=True,category_slug=d[1],category_name=cat["name"],owner_city="Ubatuba",is_demo=True))
+        result.append(dict(id=draft_id,name=d[0]+" · DEMO",description=d[2],city="Ubatuba",is_open=True,has_logo=True,category_slug=slug,category_name=cat["name"],owner_city="Ubatuba",is_demo=True))
     return result
 
 def context(draft_id):
