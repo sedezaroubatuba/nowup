@@ -198,3 +198,52 @@ def test_home_store_cards_share_layout_and_keep_individual_destinations():
     assert '/p/sede-zero/menu' in rendered and '/mini/bela-brisa' in rendered
     assert 'Loja fechada' in rendered and 'Aberto' in rendered
     assert '{% if mini_showcase and not showcase_store %}' in home
+
+def test_home_search_uses_filtered_results_and_includes_approved_mini_stores():
+    from pathlib import Path
+    from jinja2 import Environment
+    base=Path("templates/base.html").read_text(encoding="utf-8")
+    Environment().parse(base)
+    assert "head.after(panel)" in base
+    assert ".v50-home>:not(.v50-head):not(.nu177-results)" in base
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+    from nowup_search177 import register
+    from nowup_merchant_drafts143 import today_br
+    import sqlite3
+    import tempfile
+    from pathlib import Path
+    with tempfile.TemporaryDirectory() as td:
+        filename=Path(td)/"search.db"
+        def db():
+            c=sqlite3.connect(filename);c.row_factory=sqlite3.Row
+            return c
+        with db() as c:
+            c.executescript("""
+              CREATE TABLE users(id INTEGER PRIMARY KEY,is_active INTEGER);
+              CREATE TABLE professionals(id INTEGER PRIMARY KEY,user_id INTEGER,slug TEXT,display_name TEXT,description TEXT,services TEXT,city TEXT,neighborhood TEXT,business_hours TEXT,business_status TEXT,business_type TEXT,blocked INTEGER,admission_status TEXT,plan_active TEXT,is_premium INTEGER,offer_mode TEXT,is_demo INTEGER,cover_filename TEXT,avatar_filename TEXT);
+              CREATE TABLE categories(id INTEGER PRIMARY KEY,slug TEXT,name TEXT,active INTEGER);
+              CREATE TABLE professional_categories(professional_id INTEGER,category_id INTEGER);
+              CREATE TABLE products(id INTEGER PRIMARY KEY,professional_id INTEGER,available INTEGER,is_group_header260 INTEGER,group_parent_id260 INTEGER,subcategory_id261 INTEGER,category TEXT);
+              CREATE TABLE product_categories(professional_id INTEGER,name TEXT,active INTEGER);
+              CREATE TABLE product_subcategories261(id INTEGER,professional_id INTEGER,name TEXT,active INTEGER);
+              INSERT INTO users VALUES(1,1);
+              INSERT INTO professionals VALUES(1,1,'principal','Principal','','','Ubatuba','','','','store',0,'approved','completo',1,'menu',0,'','');
+              INSERT INTO categories VALUES(1,'mercearia','Mercearia',1);
+            """)
+            migrate(c)
+            c.execute("INSERT INTO merchant_drafts143(id,owner_user_id,name,phone,plan_kind,created_at) VALUES('mini-a',1,'Loja Bela','5512999999999','showcase','today')")
+            c.execute("INSERT INTO merchant_draft_brand143(draft_id,subscription_request,city,is_open) VALUES('mini-a','showcase','Ubatuba',1)")
+            c.execute("INSERT INTO merchant_draft_public147 VALUES('mini-a','active',?)",(today_br().isoformat(),))
+            c.execute("INSERT INTO merchant_draft_showcase151 VALUES('mini-a','mercearia')")
+            c.execute("INSERT INTO merchant_draft_products143(id,draft_id,name,price_cents,created_at) VALUES('p','mini-a','Café',1000,'today')")
+        app=FastAPI()
+        register(app,db,lambda:"1=1",lambda row:{"open":True})
+        with TestClient(app) as client:
+            response=client.get('/api/busca177',params={'q':'cafe','city':'Ubatuba'})
+            assert response.status_code==200
+            assert response.json()['stores'][0]['url']=='/mini/mini-a'
+            assert client.get('/api/busca177',params={'q':'Bela','city':'Ubatuba','store':'principal'}).json()['stores']==[]
+            assert client.get('/api/busca177',params={'q':'Bela','city':'Santos'}).json()['stores']==[]
+            with db() as c:c.execute("UPDATE merchant_draft_public147 SET state='paused'")
+            assert client.get('/api/busca177',params={'q':'Bela','city':'Ubatuba'}).json()['stores']==[]
