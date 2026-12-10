@@ -46,6 +46,9 @@ def migrate(conn):
     conn.execute("""CREATE TABLE IF NOT EXISTS merchant_draft_public147 (
       draft_id TEXT PRIMARY KEY REFERENCES merchant_drafts143(id) ON DELETE CASCADE,
       state TEXT NOT NULL DEFAULT 'pending', valid_until TEXT NOT NULL DEFAULT '')""")
+    conn.execute("""CREATE TABLE IF NOT EXISTS merchant_draft_showcase151 (
+      draft_id TEXT PRIMARY KEY REFERENCES merchant_drafts143(id) ON DELETE CASCADE,
+      category_slug TEXT NOT NULL)""")
     conn.execute("CREATE INDEX IF NOT EXISTS idx_merchant_draft_sales143_day ON merchant_draft_sales143(draft_id,sale_day)")
     conn.execute("CREATE INDEX IF NOT EXISTS idx_merchant_drafts143_owner ON merchant_drafts143(owner_user_id)")
     conn.execute("CREATE INDEX IF NOT EXISTS idx_merchant_draft_products143_draft ON merchant_draft_products143(draft_id)")
@@ -124,11 +127,51 @@ def public_shop(conn,draft_id):
       JOIN merchant_draft_brand143 b ON b.draft_id=d.id
       JOIN professionals pro ON pro.user_id=d.owner_user_id
       JOIN users u ON u.id=d.owner_user_id
-      WHERE d.id=? AND d.plan_kind='simple' AND b.subscription_request='simple'
+      WHERE d.id=? AND d.plan_kind IN ('simple','showcase') AND b.subscription_request=d.plan_kind
       AND pub.state='active' AND pub.valid_until>=? AND pro.blocked=0
       AND pro.admission_status='approved' AND u.is_active=1""",(draft_id,today_br().isoformat())).fetchone()
     if not row:raise HTTPException(404,"Cardápio indisponível.")
     return row
+
+def showcase_list(conn,city,q="",category="",open_now=""):
+    from nowup_categories230 import normalize
+    city_key=normalize(city)
+    query=normalize(q)
+    rows=conn.execute("""SELECT DISTINCT d.id,d.name,d.description,b.city,b.is_open,
+      CASE WHEN b.logo_b64<>'' THEN 1 ELSE 0 END AS has_logo,
+      c.slug AS category_slug,c.name AS category_name,pro.city AS owner_city
+      FROM merchant_drafts143 d JOIN merchant_draft_public147 pub ON pub.draft_id=d.id
+      JOIN merchant_draft_brand143 b ON b.draft_id=d.id
+      JOIN merchant_draft_showcase151 sc ON sc.draft_id=d.id
+      JOIN categories c ON c.slug=sc.category_slug AND c.active=1
+      JOIN professionals pro ON pro.user_id=d.owner_user_id
+      JOIN users u ON u.id=d.owner_user_id
+      WHERE d.plan_kind='showcase' AND b.subscription_request='showcase'
+      AND pub.state='active' AND pub.valid_until>=? AND pro.blocked=0
+      AND pro.admission_status='approved' AND u.is_active=1 AND pro.is_demo=0
+      ORDER BY d.name,d.id""",(today_br().isoformat(),)).fetchall()
+    out=[]
+    for row in rows:
+        item=dict(row)
+        location=normalize(item["city"] or item["owner_city"])
+        if location not in (city_key,city_key+" sp",city_key+" sao paulo") or (category and item["category_slug"]!=category) or (open_now=="1" and not item["is_open"]):
+            continue
+        if query:
+            terms=normalize(" ".join([item["name"],item["description"],item["category_name"]]))
+            if query not in terms:
+                products=conn.execute("SELECT name,category,subcategory FROM merchant_draft_products143 WHERE draft_id=?",(item["id"],)).fetchall()
+                if not any(query in normalize(" ".join(p[k] for k in ("name","category","subcategory"))) for p in products):continue
+        out.append(item)
+    return out
+
+def showcase_categories(conn,city,settings,existing):
+    from nowup_marketplace532 import configuration,BY_SLUG
+    cfg=configuration(settings,city)
+    slugs={r["category_slug"] for r in showcase_list(conn,city)}
+    existing_slugs={r["slug"] for r in existing}
+    extra=[r for r in conn.execute("SELECT * FROM categories WHERE active=1 ORDER BY sort_order,name").fetchall()
+           if r["slug"] in slugs and r["slug"] not in existing_slugs and (r["slug"] not in BY_SLUG or cfg["mode"]=="auto" or r["slug"] in cfg["slugs"])]
+    return list(existing)+extra
 
 def install(g):
     app=g["app"];db=g["db"];require_user=g["require_user"];templates=g["templates"]
@@ -241,12 +284,13 @@ def install(g):
             draft=owned(conn,owner,draft_id)
             if action=="pause":
                 conn.execute("UPDATE merchant_draft_public147 SET state='paused' WHERE draft_id=?",(draft_id,))
-            elif action=="request" and consent==1 and draft["plan_kind"]=="simple":
+            elif action=="request" and consent==1 and draft["plan_kind"] in ("simple","showcase"):
+                plan=draft["plan_kind"]
                 brand=conn.execute("SELECT subscription_request FROM merchant_draft_brand143 WHERE draft_id=?",(draft_id,)).fetchone()
                 if not brand:
-                    conn.execute("INSERT INTO merchant_draft_brand143(draft_id,subscription_request) VALUES(?,'simple')",(draft_id,))
-                elif brand["subscription_request"]!="simple":
-                    conn.execute("UPDATE merchant_draft_brand143 SET subscription_request='simple' WHERE draft_id=?",(draft_id,))
+                    conn.execute("INSERT INTO merchant_draft_brand143(draft_id,subscription_request) VALUES(?,?)",(draft_id,plan))
+                elif brand["subscription_request"]!=plan:
+                    conn.execute("UPDATE merchant_draft_brand143 SET subscription_request=? WHERE draft_id=?",(plan,draft_id))
                 row=conn.execute("SELECT state,valid_until FROM merchant_draft_public147 WHERE draft_id=?",(draft_id,)).fetchone()
                 if row:
                     if row["state"]!="active" or row["valid_until"]<today_br().isoformat():
@@ -262,11 +306,11 @@ def install(g):
         require_user(request,"admin");conn=db()
         try:
             rows=approval_queue(conn)
-            return templates.TemplateResponse("merchant_mini_admin147.html",{"request":request,"rows":rows,"today":today_br().isoformat()},headers=headers)
+            return templates.TemplateResponse("merchant_mini_admin147.html",{"request":request,"rows":rows,"today":today_br().isoformat(),"showcase_categories":conn.execute("SELECT slug,name FROM categories WHERE active=1 ORDER BY name").fetchall()},headers=headers)
         finally:conn.close()
 
     @app.post("/admin/mini-cardapios147/{draft_id}")
-    def admin_decision(request:Request,draft_id:str,action:str=Form(...),valid_until:str=Form("")):
+    def admin_decision(request:Request,draft_id:str,action:str=Form(...),valid_until:str=Form(""),category_slug:str=Form("")):
         require_user(request,"admin");conn=db()
         try:
             if action=="approve":
@@ -274,8 +318,12 @@ def install(g):
                     day=date.fromisoformat(valid_until)
                     if day<today_br() or day.isoformat()!=valid_until:raise ValueError()
                 except ValueError:raise HTTPException(400,"Validade inválida.")
-                row=conn.execute("SELECT d.id FROM merchant_drafts143 d JOIN merchant_draft_public147 p ON p.draft_id=d.id JOIN merchant_draft_brand143 b ON b.draft_id=d.id JOIN professionals pro ON pro.user_id=d.owner_user_id JOIN users u ON u.id=d.owner_user_id WHERE d.id=? AND d.plan_kind='simple' AND b.subscription_request='simple' AND p.state IN ('pending','active') AND pro.blocked=0 AND pro.admission_status='approved' AND u.is_active=1",(draft_id,)).fetchone()
+                row=conn.execute("SELECT d.id,d.plan_kind FROM merchant_drafts143 d JOIN merchant_draft_public147 p ON p.draft_id=d.id JOIN merchant_draft_brand143 b ON b.draft_id=d.id JOIN professionals pro ON pro.user_id=d.owner_user_id JOIN users u ON u.id=d.owner_user_id WHERE d.id=? AND d.plan_kind IN ('simple','showcase') AND b.subscription_request=d.plan_kind AND p.state IN ('pending','active') AND pro.blocked=0 AND pro.admission_status='approved' AND u.is_active=1",(draft_id,)).fetchone()
                 if not row:raise HTTPException(400,"Comércio não elegível.")
+                if row["plan_kind"]=="showcase":
+                    if not conn.execute("SELECT 1 FROM categories WHERE active=1 AND slug=?",(category_slug,)).fetchone():raise HTTPException(400,"Selecione uma categoria ativa da vitrine.")
+                    conn.execute("DELETE FROM merchant_draft_showcase151 WHERE draft_id=?",(draft_id,))
+                    conn.execute("INSERT INTO merchant_draft_showcase151(draft_id,category_slug) VALUES(?,?)",(draft_id,category_slug))
                 conn.execute("UPDATE merchant_draft_public147 SET state='active',valid_until=? WHERE draft_id=?",(valid_until,draft_id))
             elif action=="pause":conn.execute("UPDATE merchant_draft_public147 SET state='paused' WHERE draft_id=?",(draft_id,))
             else:raise HTTPException(400,"Ação inválida.")
@@ -324,6 +372,7 @@ def install(g):
         try:
             previous=owned(conn,owner,draft_id)
             if previous["plan_kind"]!=plan_kind:
+                conn.execute("DELETE FROM merchant_draft_showcase151 WHERE draft_id=?",(draft_id,))
                 conn.execute("UPDATE merchant_draft_public147 SET state='paused',valid_until='' WHERE draft_id=?",(draft_id,))
                 conn.execute("UPDATE merchant_draft_brand143 SET subscription_request='' WHERE draft_id=?",(draft_id,))
             conn.execute("UPDATE merchant_drafts143 SET name=?,phone=?,display_mode=?,description=?,plan_kind=? WHERE id=? AND owner_user_id=?",(clean,"55"+number,display_mode,description.strip()[:1200],plan_kind,draft_id,owner));conn.commit()
