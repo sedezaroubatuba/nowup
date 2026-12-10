@@ -146,3 +146,35 @@ def test_create_sends_authorized_request_without_auto_publication(tmp_path):
         res=client.post('/admin/mini-cardapios147/'+draft_id,data={'action':'approve','valid_until':'2099-12-31'},headers={'x-test-role':'admin'},follow_redirects=False)
         assert res.status_code==303
         with db() as c:assert public_shop(c,draft_id)['name']=='Loja 2'
+
+
+def test_showcase_requires_approval_category_and_matching_city():
+    from nowup_merchant_drafts143 import showcase_list, public_shop, today_br
+    c=sqlite3.connect(":memory:");c.row_factory=sqlite3.Row
+    c.execute("CREATE TABLE users(id INTEGER PRIMARY KEY,is_active INTEGER)")
+    c.execute("INSERT INTO users VALUES(1,1)")
+    c.execute("CREATE TABLE professionals(user_id INTEGER,blocked INTEGER,admission_status TEXT,city TEXT,is_demo INTEGER)")
+    c.execute("INSERT INTO professionals VALUES(1,0,'approved','Ubatuba',0)")
+    c.execute("CREATE TABLE categories(slug TEXT,name TEXT,active INTEGER)")
+    c.execute("INSERT INTO categories VALUES('mercearia','Mercearia',1)")
+    migrate(c);migrate(c)
+    for draft,plan in [('s','simple'),('v','showcase')]:
+        c.execute("INSERT INTO merchant_drafts143(id,owner_user_id,name,phone,plan_kind,created_at) VALUES(?,1,?,'5512999999999',?,'today')",(draft,'Loja '+draft,plan))
+        c.execute("INSERT INTO merchant_draft_brand143(draft_id,subscription_request,city,is_open) VALUES(?,?,'Ubatuba/SP',1)",(draft,plan))
+        c.execute("INSERT INTO merchant_draft_public147 VALUES(?,'pending',?)",(draft,today_br().isoformat()))
+        c.execute("INSERT INTO merchant_draft_showcase151 VALUES(?,'mercearia')",(draft,))
+    assert showcase_list(c,'Ubatuba')==[]
+    c.execute("UPDATE merchant_draft_public147 SET state='active'")
+    assert public_shop(c,'s')['id']=='s'
+    assert public_shop(c,'v')['id']=='v'
+    assert [r['id'] for r in showcase_list(c,'Ubatuba',category='mercearia',open_now='1')]==['v']
+    assert showcase_list(c,'Santos')==[]
+    assert showcase_list(c,'Ubatuba',q='inexistente')==[]
+    c.execute("INSERT INTO merchant_draft_products143(id,draft_id,name,price_cents,created_at) VALUES('p','v','Café',1000,'today')")
+    assert [r['id'] for r in showcase_list(c,'Ubatuba',q='cafe')]==['v']
+    c.execute("UPDATE categories SET active=0")
+    assert showcase_list(c,'Ubatuba')==[]
+    c.execute("UPDATE categories SET active=1")
+    c.execute("UPDATE merchant_draft_public147 SET state='paused' WHERE draft_id='v'")
+    assert showcase_list(c,'Ubatuba')==[]
+    with pytest.raises(HTTPException):public_shop(c,'v')

@@ -973,6 +973,7 @@ def home(request: Request, q: str="", city: str="", category: str="", business_t
     params=[]; where=["p.blocked=0 AND p.admission_status='approved'", public_business_scope()]
     category_filter_enabled = settings.get("marketplace_categories512", "0") == "1"
     public_categories532=nowup_marketplace532.eligible(conn,city,settings,public_business_scope())
+    if category_filter_enabled: public_categories532=nowup_merchant_drafts143.showcase_categories(conn,city,settings,public_categories532)
     if not category_filter_enabled: public_categories532=[r for r in public_categories532 if r["slug"] not in nowup_marketplace532.BY_SLUG]
     if not category_filter_enabled or store_category not in {r["slug"] for r in public_categories532}:
         store_category = ""
@@ -1045,8 +1046,9 @@ def home(request: Request, q: str="", city: str="", category: str="", business_t
     showcase_store = next(iter(visible_menu_stores or visible_stores), None)
     groups, chocolates, showcase_products = nowup_vitrine473.marketplace_shelves(conn, visible_menu_stores)
     platform_banners498 = nowup_home210.active_banners(conn)
+    mini_showcase = nowup_merchant_drafts143.showcase_list(conn,city,q,store_category or category,open_now) if not store and not business_type else []
     conn.close()
-    response=templates.TemplateResponse("home.html", context(request, platform_banners498=platform_banners498, professionals=rows, marketplace_stores=marketplace_stores, marketplace_categories_enabled=category_filter_enabled, marketplace_categories532=public_categories532, store_category=store_category, visible_stores=visible_stores, menu_stores=menu_stores, selected_store=selected_store, showcase_store=showcase_store, showcase_groups=groups, chocolates=chocolates, showcase_products=showcase_products, rotating_stores=rotating_stores[:12], catalog_stores=catalog_stores[:12], recent_orders=recent_orders, status_labels=ORDER_STATUS_LABELS, open_now=open_now, restaurants=restaurants, offers=offers, recommended=recommended, favorite_ids=favorite_ids, posts=posts, q=q, city=city, category=category, business_type=business_type, active_cities=cities, people_today=people_today, has_home_filter=bool(q or category or business_type)))
+    response=templates.TemplateResponse("home.html", context(request, mini_showcase=mini_showcase, platform_banners498=platform_banners498, professionals=rows, marketplace_stores=marketplace_stores, marketplace_categories_enabled=category_filter_enabled, marketplace_categories532=public_categories532, store_category=store_category, visible_stores=visible_stores, menu_stores=menu_stores, selected_store=selected_store, showcase_store=showcase_store, showcase_groups=groups, chocolates=chocolates, showcase_products=showcase_products, rotating_stores=rotating_stores[:12], catalog_stores=catalog_stores[:12], recent_orders=recent_orders, status_labels=ORDER_STATUS_LABELS, open_now=open_now, restaurants=restaurants, offers=offers, recommended=recommended, favorite_ids=favorite_ids, posts=posts, q=q, city=city, category=category, business_type=business_type, active_cities=cities, people_today=people_today, has_home_filter=bool(q or category or business_type)))
     response = attach_food_assets(response)
     # A home deve buscar a identidade atual das lojas em cada acesso.
     response.headers["Cache-Control"] = "private, no-store"
@@ -1063,6 +1065,7 @@ def marketplace_stores512(request: Request, city: str="", q: str="", category: s
         city=city.strip() or cities[0]
         enabled=settings.get("marketplace_categories512","0")=="1"
         public_categories532=nowup_marketplace532.eligible(conn,city,settings,public_business_scope())
+        if enabled: public_categories532=nowup_merchant_drafts143.showcase_categories(conn,city,settings,public_categories532)
         if not enabled or category not in {r["slug"] for r in public_categories532}: category=""
         where=["p.blocked=0 AND p.admission_status='approved'", public_business_scope(), "p.city LIKE ?"]
         params=[f"%{city}%"]
@@ -1079,9 +1082,10 @@ def marketplace_stores512(request: Request, city: str="", q: str="", category: s
         if open_now=="1": rows=[r for r in rows if r["shop_status"]["open"]]
         if sort=="recent": rows.sort(key=lambda r:r["id"],reverse=True)
         elif sort!="name": rows.sort(key=lambda r:(not bool(r["shop_status"]["open"]),str(r["display_name"]).casefold()))
+        mini_showcase=nowup_merchant_drafts143.showcase_list(conn,city,q,category,open_now)
     finally:
         conn.close()
-    return templates.TemplateResponse("marketplace_stores512.html",context(request,shops512=rows,city=city,q=q,category=category,open_now=open_now,sort=sort,marketplace_categories_enabled=enabled,marketplace_categories532=public_categories532,active_cities=cities))
+    return templates.TemplateResponse("marketplace_stores512.html",context(request,mini_showcase=mini_showcase,shops512=rows,city=city,q=q,category=category,open_now=open_now,sort=sort,marketplace_categories_enabled=enabled,marketplace_categories532=public_categories532,active_cities=cities))
 
 @app.get("/profissionais", response_class=HTMLResponse)
 def professionals(request: Request, category: str="", city: str="", neighborhood: str="", cep: str="", q: str="", business_type: str="", page: int=1):
