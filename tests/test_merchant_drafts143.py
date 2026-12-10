@@ -178,3 +178,23 @@ def test_showcase_requires_approval_category_and_matching_city():
     c.execute("UPDATE merchant_draft_public147 SET state='paused' WHERE draft_id='v'")
     assert showcase_list(c,'Ubatuba')==[]
     with pytest.raises(HTTPException):public_shop(c,'v')
+
+def test_home_store_cards_share_layout_and_keep_individual_destinations():
+    from pathlib import Path
+    from jinja2 import Environment
+    source=Path("templates/vitrine473.html").read_text(encoding="utf-8")
+    home=Path("templates/home.html").read_text(encoding="utf-8")
+    env=Environment(autoescape=True)
+    env.parse(source);env.parse(home)
+    start=source.index('<div class="nu154-store-row"')
+    stop=source.index('<a class="nu512-more-stores"',start)
+    template=env.from_string(source[start:stop])
+    rendered=template.render(
+        marketplace_stores=[dict(slug="sede-zero",display_name="Sede Zero",avatar_filename="logo.jpg",shop_status={"open":False,"label":"Loja fechada"})],
+        menu_stores=[dict(slug="sede-zero")],
+        mini_showcase=[dict(id="bela-brisa",name="Bela Brisa",has_logo=True,is_open=True)])
+    assert rendered.count('<article class="nu154-store">')==2
+    assert rendered.count('class="nu154-store-head"')==2
+    assert '/p/sede-zero/menu' in rendered and '/mini/bela-brisa' in rendered
+    assert 'Loja fechada' in rendered and 'Aberto' in rendered
+    assert '{% if mini_showcase and not showcase_store %}' in home
