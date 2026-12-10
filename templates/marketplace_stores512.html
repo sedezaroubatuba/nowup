@@ -6,7 +6,7 @@
 {% import 'marketplace_category533.html' as nu533 with context %}
 
 <main class="nu512-directory">
-<header><a class="nu512-back" href="/?city={{city|urlencode}}">‹ Início</a><h1>Todas as lojas</h1><p>{{shops512|length}} {{'loja disponível' if shops512|length==1 else 'lojas disponíveis'}} · {{city}}</p></header>
+<header><a class="nu512-back" href="/?city={{city|urlencode}}">‹ Início</a><h1>Todas as lojas</h1><p>{{shops512|length + mini_showcase|default([])|length}} {{'loja disponível' if shops512|length + mini_showcase|default([])|length==1 else 'lojas disponíveis'}} · {{city}}</p></header>
 <form class="nu512-directory-filters" action="/lojas" method="get">
 <input type="hidden" name="city" value="{{city}}">
 <label class="nu512-directory-search"><span class="nu510-sr">Buscar loja pelo nome</span><input type="search" name="q" value="{{q}}" placeholder="Buscar loja pelo nome"><button type="submit">Buscar</button></label>
@@ -18,6 +18,6 @@
 </div></form>
 {% if marketplace_categories_enabled %}<nav class="nu533-category-grid" aria-label="Categorias de lojas">{% for cat in marketplace_categories532|default(categories) %}{{ nu533.tile(cat,city,true,category) }}{% endfor %}</nav>{% endif %}
 {% if category %}<p><a class="nu512-back" href="/?city={{city|urlencode}}&amp;store_category={{category|urlencode}}">Ver produtos desta categoria ›</a></p>{% endif %}<div class="nu512-directory-grid">
-{% for shop in shops512 %}<article><a class="nu512-directory-logo" href="/p/{{shop.slug|urlencode}}{{'/menu' if shop.has_menu else ''}}">{% if shop.avatar_filename %}<img src="/uploads/{{shop.avatar_filename|urlencode}}" alt="{{shop.display_name}}">{% else %}<span>▦</span>{% endif %}</a><div><h2>{{shop.display_name}}</h2><small class="nu512-shop-status">{{shop.shop_status.label}}</small><a class="nu512-enter" href="/p/{{shop.slug|urlencode}}{{'/menu' if shop.has_menu else ''}}">Entrar na loja ›</a></div></article>{% else %}<p class="nu512-directory-empty">Nenhuma loja encontrada com esses filtros. <a href="/lojas?city={{city|urlencode}}">Limpar filtros</a></p>{% endfor %}
+{% for shop in shops512 %}<article><a class="nu512-directory-logo" href="/p/{{shop.slug|urlencode}}{{'/menu' if shop.has_menu else ''}}">{% if shop.avatar_filename %}<img src="/uploads/{{shop.avatar_filename|urlencode}}" alt="{{shop.display_name}}">{% else %}<span>▦</span>{% endif %}</a><div><h2>{{shop.display_name}}</h2><small class="nu512-shop-status">{{shop.shop_status.label}}</small><a class="nu512-enter" href="/p/{{shop.slug|urlencode}}{{'/menu' if shop.has_menu else ''}}">Entrar na loja ›</a></div></article>{% else %}{% if not mini_showcase %}<p class="nu512-directory-empty">Nenhuma loja encontrada com esses filtros. <a href="/lojas?city={{city|urlencode}}">Limpar filtros</a></p>{% endif %}{% endfor %}{% for shop in mini_showcase|default([]) %}<article><a class="nu512-directory-logo" href="/mini/{{shop.id|urlencode}}">{% if shop.has_logo %}<img src="/mini/{{shop.id|urlencode}}/identidade/logo" alt="{{shop.name}}">{% else %}<span>▦</span>{% endif %}</a><div><h2>{{shop.name}}</h2><small class="nu512-shop-status">{{'Aberto' if shop.is_open else 'Fechado'}} · {{shop.category_name}}</small><a class="nu512-enter" href="/mini/{{shop.id|urlencode}}">Ver catálogo ›</a></div></article>{% endfor %}
 </div></main>
 {% endblock %}
