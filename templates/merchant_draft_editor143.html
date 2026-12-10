@@ -10,4 +10,4 @@ function refresh(){const options=[...new Set(saved.filter(x=>norm(x.cat)===norm(
 cat.addEventListener('input',refresh);catPicker.addEventListener('change',()=>{if(catPicker.value){cat.value=catPicker.value;sub.value='';refresh()}});sub.addEventListener('input',()=>{subPicker.value=[...subPicker.options].some(o=>o.value===sub.value)?sub.value:''});subPicker.addEventListener('change',()=>{if(subPicker.value)sub.value=subPicker.value});refresh()
 });
 })();
-</script></body></html>
+</script><link rel="stylesheet" href="/static/photo-preview-20261209.css?v=2"><script defer src="/static/photo-preview-20261209.js?v=2"></script></body></html>
