@@ -13,7 +13,7 @@ from fastapi import Request, Form, File, UploadFile, HTTPException
 from fastapi.responses import RedirectResponse, Response
 
 PLAN_TYPES = ('simple', 'showcase', 'complete')
-PLAN_LABELS = {'simple':'Cardápio Simples Lojista', 'showcase':'Cardápio Simples + Vitrine', 'complete':'NowUp Completo'}
+PLAN_LABELS = {'simple':'Cardápio Simples Lojista', 'showcase':'Catálogo Simples + Vitrine', 'complete':'NowUp Completo'}
 
 def validate_plan(plan_kind):
     if plan_kind not in PLAN_TYPES:raise HTTPException(400,'Tipo de loja inválido.')
