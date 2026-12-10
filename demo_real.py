@@ -258,3 +258,7 @@ async def demo_safety(request:Request,call_next):
             return RedirectResponse(REMOTE+'/uploads/'+f,307,headers={'Cache-Control':'public, max-age=86400','Referrer-Policy':'no-referrer','X-Robots-Tag':'noindex, nofollow'})
     response=await call_next(request);response.headers['X-Robots-Tag']='noindex, nofollow';return response
 
+
+# Mini catalogues are read-only and only available in the demo service.
+from demo_mini_catalogs_preview import register_preview
+register_preview(app)
