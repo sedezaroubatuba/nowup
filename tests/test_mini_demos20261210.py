@@ -45,3 +45,24 @@ def test_demo_templates_have_no_real_checkout():
             assert 'class="qty"' not in html and 'id="send"' not in html
         else:
             assert 'id="send" disabled' in html
+
+
+def test_legacy_categories_and_inactive_clothing_demo():
+    c=db()
+    c.execute("DELETE FROM categories")
+    c.executemany("INSERT INTO categories VALUES(?,?,?)",[
+        ("restaurantes-e-lanchonetes","Restaurantes e lanchonetes",1),
+        ("lanches-e-pizzarias","Lanches e pizzarias",1),
+        ("doces-e-sorveterias","Doces e sorveterias",1),
+        ("lojas-de-vestuario","Lojas de vestuário",0),
+    ])
+    rows=listing(c,"Ubatuba")
+    assert len(rows)==5
+    assert len(listing(c,"Ubatuba",category="lanches-e-pizzarias"))==2
+    assert len(listing(c,"Ubatuba",category="doces-e-sorveterias"))==1
+    assert not listing(c,"Ubatuba",category="lojas-de-vestuario")
+    clothing=next(r for r in rows if r["id"]==PREFIX+"estilo-urbano")
+    assert clothing["category_slug"]=="" and clothing["is_demo"]
+    assert c.execute("SELECT active FROM categories WHERE slug='lojas-de-vestuario'").fetchone()[0]==0
+    set_enabled(c,PREFIX+"estilo-urbano",False)
+    assert len(listing(c,"Ubatuba"))==4
