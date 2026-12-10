@@ -179,7 +179,16 @@ html body.v50-directory-home .v50-head .v50-search input{font-size:14px!importan
 html body.v50-directory-home .v50-head .v50-search input::placeholder{font-size:inherit!important;letter-spacing:0!important;opacity:1!important}
 html body.v50-directory-home .v50-head .v50-search button{font-size:13px!important;padding-left:9px!important;padding-right:9px!important;flex:none!important;min-height:44px!important}
 @media(max-width:380px){html body.v50-directory-home .v50-head .v50-search input{font-size:13px!important}}
-</style><style id="nowup-search177">html body.v50-directory-home.nu177-searching .v50-home>:is(.v50-business,.v50-filter,.v50-ad,.v50-highlights,.nu88-stores,.nu88-catalogs){display:none!important}
+</style><style id="nowup-search177">html body.v50-directory-home.nu177-searching .v50-home>:not(.v50-head):not(.nu177-results){display:none!important}
+html body.v50-directory-home .nu177-results .nu177-product-grid{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;overflow:visible!important}
+html body.v50-directory-home .nu177-results .nu177-buy-result{min-width:0;border:1px solid #e4d9ee;border-radius:12px;background:#fff;padding:10px;display:flex;flex-direction:column;gap:8px}
+html body.v50-directory-home .nu177-results .nu177-product-link{display:flex;flex-direction:column;min-width:0;color:#171717!important;text-decoration:none!important;gap:6px}
+html body.v50-directory-home .nu177-results .nu177-product-link img{width:100%;height:105px;object-fit:contain}
+html body.v50-directory-home .nu177-results .nu177-product-link h3{font-size:14px;overflow-wrap:anywhere;margin:0}
+html body.v50-directory-home .nu177-results .nu177-product-link strong{color:#171717!important}
+html body.v50-directory-home .nu177-results .vitrine-add{background:#7132bf!important;color:#fff!important;border:0;border-radius:9px;padding:9px}
+html body.v50-directory-home .nu177-results .vitrine-add:disabled{background:#62646b!important;color:#fff!important}
+html body.v50-directory-home .nu177-results .nu177-result img{object-fit:contain}
 html body .nu177-results[hidden]{display:none!important}
 html body.v50-directory-home .nu177-results{padding-top:12px;padding-bottom:20px;box-sizing:border-box;scroll-margin-top:calc(var(--nu175-header-height,64px) + var(--nu175-search-height,72px) + 12px)}
 .nu177-results>header{display:flex;align-items:center;justify-content:space-between;gap:10px}.nu177-results h2{font-size:20px;margin:0 0 14px}.nu177-results h3{font-size:17px;margin:16px 0 10px}.nu177-results header button{font-size:12px;min-height:40px}
@@ -520,10 +529,10 @@ try {
  const input=form?.querySelector('[name="q"]');
  const main=document.querySelector('.v50-home');
  if(!form||!input||!main)return;
- input.type='search';input.autocomplete='off';
+ input.type='search';input.autocomplete='off';input.setAttribute('autocorrect','off');input.setAttribute('spellcheck','false');
  const panel=document.createElement('section');panel.className='nu177-results container';panel.setAttribute('aria-label','Resultados da pesquisa');panel.hidden=true;
  const vitrine=main.querySelector('[data-vitrine]');
- if(vitrine)vitrine.after(panel);else main.append(panel);
+ const head=form.closest('.v50-head');if(head)head.after(panel);else main.prepend(panel);
  const el=(tag,cls,value)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(value!==undefined)n.textContent=value;return n;};
  const money=new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'});
  let timer,controller,sequence=0;
@@ -548,7 +557,7 @@ try {
  }
  async function run(scroll=false){
   const query=input.value.trim();if(query.length<2){reset();return;}
-  controller?.abort();controller=new AbortController();const id=++sequence;input.setAttribute('aria-busy','true');
+  controller?.abort();controller=new AbortController();const id=++sequence;input.setAttribute('aria-busy','true');panel.replaceChildren(el('p','','Buscando…'));panel.hidden=false;document.body.classList.add('nu177-searching');
   const params=new URLSearchParams(new FormData(form));params.set('q',query);
   try{
    const response=await fetch('/api/busca177?'+params,{credentials:'same-origin',signal:controller.signal});
@@ -565,10 +574,10 @@ try {
     const top=window.scrollY+panel.getBoundingClientRect().top-searchBottom-18;
     window.scrollTo({top:Math.max(0,top),behavior:'auto'});
    }
-  }catch(error){if(error.name!=='AbortError'&&id===sequence){panel.replaceChildren(el('p','','Não foi possível carregar a busca inteligente. Toque em Buscar novamente.'));panel.hidden=false;document.body.classList.remove('nu177-searching');}}
+  }catch(error){if(error.name!=='AbortError'&&id===sequence){panel.replaceChildren(el('p','','Não foi possível carregar a busca inteligente. Toque em Buscar novamente.'));panel.hidden=false;document.body.classList.add('nu177-searching');}}
   finally{if(id===sequence)input.removeAttribute('aria-busy');}
  }
- input.addEventListener('input',()=>{clearTimeout(timer);controller?.abort();sequence++;if(input.value.trim().length<2){reset();return;}timer=setTimeout(()=>run(),300);});
+ input.addEventListener('input',()=>{clearTimeout(timer);controller?.abort();sequence++;if(input.value.trim().length<2){reset();return;}panel.replaceChildren(el('p','','Buscando…'));panel.hidden=false;document.body.classList.add('nu177-searching');timer=setTimeout(()=>run(),300);});
  form.addEventListener('submit',event=>{if(input.value.trim().length<2)return;event.preventDefault();clearTimeout(timer);run(true);});
  input.addEventListener('search',()=>{if(!input.value)reset();});
  if(input.value.trim().length>=2)run();
