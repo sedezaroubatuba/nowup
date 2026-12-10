@@ -32,6 +32,8 @@ def migrate(conn):
       category TEXT NOT NULL DEFAULT 'Geral', subcategory TEXT NOT NULL DEFAULT '',
       description TEXT NOT NULL DEFAULT '', image_filename TEXT NOT NULL DEFAULT '',
       created_at TEXT NOT NULL)""")
+    if "catalog_only" not in {r["name"] for r in conn.execute("PRAGMA table_info(merchant_draft_products143)").fetchall()}:
+        conn.execute("ALTER TABLE merchant_draft_products143 ADD COLUMN catalog_only INTEGER NOT NULL DEFAULT 0")
     conn.execute("""CREATE TABLE IF NOT EXISTS merchant_draft_photos143 (
       product_id TEXT PRIMARY KEY REFERENCES merchant_draft_products143(id) ON DELETE CASCADE,
       jpeg_b64 TEXT NOT NULL)""")
@@ -390,21 +392,23 @@ def install(g):
         finally:conn.close()
 
     @app.post(base+"/{draft_id}/produto")
-    def save(request:Request,draft_id:str,name:str=Form(...),value:str=Form(...),unit:str=Form("unit"),category:str=Form("Geral"),subcategory:str=Form(""),description:str=Form(""),product_id:str=Form(""),photo:UploadFile|None=File(None),remove_photo:int=Form(0)):
-        owner=uid(request);clean=name.strip()[:140];cents=price(value)
+    def save(request:Request,draft_id:str,name:str=Form(...),value:str=Form(""),unit:str=Form("unit"),category:str=Form("Geral"),subcategory:str=Form(""),description:str=Form(""),product_id:str=Form(""),photo:UploadFile|None=File(None),remove_photo:int=Form(0),catalog_only:int=Form(0)):
+        owner=uid(request);clean=name.strip()[:140]
         if not clean or unit not in ("unit","kg"):raise HTTPException(400,"Nome ou unidade inválida.")
         conn=db()
         try:
             draft=owned(conn,owner,draft_id)
             old=product_owned(conn,owner,draft_id,product_id) if product_id else None
+            catalog_only=int(bool(catalog_only) or draft["display_mode"]=="gallery")
+            cents=0 if catalog_only and not value.strip() else price(value)
             encoded=encode_photo(photo.file.read(MAX_PHOTO_BYTES+1)) if photo and photo.filename else None
             image="private-jpeg" if encoded else ("" if remove_photo else (old["image_filename"] if old else ""))
             product_id=product_id if old else secrets.token_urlsafe(18)
-            args=(clean,cents,unit,category.strip()[:80] or "Geral",subcategory.strip()[:80],description.strip()[:4000],image)
+            args=(clean,cents,unit,category.strip()[:80] or "Geral",subcategory.strip()[:80],description.strip()[:4000],image,catalog_only)
             if old:
-                conn.execute("UPDATE merchant_draft_products143 SET name=?,price_cents=?,unit=?,category=?,subcategory=?,description=?,image_filename=? WHERE id=? AND draft_id=?",(*args,product_id,draft_id))
+                conn.execute("UPDATE merchant_draft_products143 SET name=?,price_cents=?,unit=?,category=?,subcategory=?,description=?,image_filename=?,catalog_only=? WHERE id=? AND draft_id=?",(*args,product_id,draft_id))
             else:
-                conn.execute("INSERT INTO merchant_draft_products143(id,draft_id,name,price_cents,unit,category,subcategory,description,image_filename,created_at) VALUES(?,?,?,?,?,?,?,?,?,?)",(product_id,draft_id,*args,g["now_iso"]()))
+                conn.execute("INSERT INTO merchant_draft_products143(id,draft_id,name,price_cents,unit,category,subcategory,description,image_filename,catalog_only,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?)",(product_id,draft_id,*args,g["now_iso"]()))
             if encoded:
                 conn.execute("DELETE FROM merchant_draft_photos143 WHERE product_id=?",(product_id,))
                 conn.execute("INSERT INTO merchant_draft_photos143(product_id,jpeg_b64) VALUES(?,?)",(product_id,encoded))
