@@ -1,9 +1,10 @@
 /* NowUp: preview and explicit approval of selected merchant images. */
 (()=>{'use strict';
+ if(!/^\/painel(?:\/|$)/.test(location.pathname))return;
  const names=/^(photo|avatar|logo|cover|featured_image|slide_image|image|image_file|product_photo)$/i;
  const approved=new WeakMap(), replay=new WeakSet();
  let current=null;
- function isImage(input){return input instanceof HTMLInputElement && input.type==='file' && !input.multiple && (names.test(input.name)||/^image\//i.test(input.accept));}
+ function isImage(input){return input instanceof HTMLInputElement && input.type==='file' && !input.multiple && (names.test(input.name)||/^image\//i.test(input.accept)) && !/receipt|comprovante|document|attachment/i.test(input.name);}
  function assign(input,file){
    if(!file){input.value='';return;}
    const transfer=new DataTransfer();transfer.items.add(file);input.files=transfer.files;
