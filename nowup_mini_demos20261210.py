@@ -83,7 +83,6 @@ def listing(conn,city,q="",category="",open_now=""):
     result=[]
     for k,d in DEMO.items():
         draft_id=PREFIX+k
-        if not enabled(conn,draft_id):continue
         # Map newer demo segments to the existing legacy marketplace categories.
         aliases={"lanchonete":"restaurantes-e-lanchonetes","hamburgueria":"lanches-e-pizzarias","pizzaria":"lanches-e-pizzarias","roupas-e-calcados":"lojas-de-vestuario","acai":"doces-e-sorveterias"}
         slug=d[1]
@@ -99,6 +98,7 @@ def listing(conn,city,q="",category="",open_now=""):
             slug=""
         if category and category!=slug:continue
         if q and normalize(q) not in normalize(" ".join([d[0],d[2],cat["name"]]+[p[1] for p in d[6]])):continue
+        if not enabled(conn,draft_id):continue
         result.append(dict(id=draft_id,name=d[0]+" · DEMO",description=d[2],city="Ubatuba",is_open=True,has_logo=True,category_slug=slug,category_name=cat["name"],owner_city="Ubatuba",is_demo=True))
     return result
 
