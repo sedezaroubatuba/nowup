@@ -7,7 +7,7 @@
 <script defer src="/static/vitrine473.js?v=535"></script>
 <div class="vitrine-home container" data-vitrine data-primary-store="{{showcase_store.slug if showcase_store else ''}}" data-owner-store="{{showcase_store.slug if showcase_store and user and user.id==showcase_store.user_id else ''}}" data-customer="{{user.id if user and user.role=='customer' else ''}}">
 {% if showcase_store %}
-{% set multi=marketplace_stores|length > 1 %}
+{% set multi=(marketplace_stores|length + (mini_showcase|default([])|length)) > 1 %}
 {% set menu='/p/' ~ (showcase_store.slug|urlencode) ~ '/menu' %}
 {% set platform=platform_banners498|default([]) %}
 {% set offers=showcase_groups.get('promocoes',('Promoções',[]))[1] %}
@@ -58,14 +58,37 @@
 {% if marketplace_categories_enabled %}<select name="store_category" aria-label="Categoria das lojas"><option value="">Todas as categorias</option>{% for cat in marketplace_categories532|default(categories) %}<option value="{{cat.slug}}" {% if store_category==cat.slug %}selected{% endif %}>{{cat.name}}</option>{% endfor %}</select>{% else %}<div class="nu512-category-locked" aria-disabled="true"><span aria-hidden="true">🔒</span><div><strong>Todas as categorias</strong><small>Disponível em breve</small></div></div>{% endif %}
 <button class="nu512-apply" type="submit">Aplicar filtros</button><a class="nu512-clear" href="/?city={{city|urlencode}}">Limpar filtros</a>
 </form></dialog>
-{% if multi %}<div class="nu510-store-track" aria-label="Lojas disponíveis" tabindex="0">{% endif %}
+<style>
+#nu510-stores .nu154-store-row{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:thin;padding:4px 1px 10px;align-items:stretch}
+#nu510-stores .nu154-store{flex:0 0 calc((100% - 10px)/2);min-width:0;display:flex;flex-direction:column;scroll-snap-align:start;box-sizing:border-box;border:1px solid #822ed0;border-radius:15px;background:#fff;overflow:hidden;margin:0}
+#nu510-stores .nu154-store-head{background:linear-gradient(140deg,#7115bb,#24133f);color:#fff;display:flex;align-items:center;gap:8px;padding:12px 9px;min-height:104px;flex:1;box-sizing:border-box}
+#nu510-stores .nu154-store-logo{width:52px;height:52px;flex:0 0 52px;object-fit:contain;border-radius:50%;background:#fff;border:1px solid #fff;box-sizing:border-box;display:grid;place-items:center;color:#7132bf;font-size:24px}
+#nu510-stores .nu154-store-info{flex:1;min-width:0}
+#nu510-stores .nu154-store-info h3{color:#fff;font-size:13px;line-height:1.25;margin:0 0 5px;overflow-wrap:anywhere}
+#nu510-stores .nu154-store-status{display:inline-block;color:#fff;background:#5b506e;border-radius:20px;padding:3px 7px;font-size:10px;line-height:1.3}
+#nu510-stores .nu154-store-status.is-open{background:#087e37}
+#nu510-stores .nu154-store-cta{display:block;text-align:center;background:#7132bf;color:#fff!important;border-radius:9px;margin:8px;padding:9px 4px;font-size:12px;font-weight:750;text-decoration:none!important;line-height:1.25}
+@media(min-width:760px){#nu510-stores .nu154-store{flex-basis:calc((100% - 30px)/4)}#nu510-stores .nu154-store-logo{width:62px;height:62px;flex-basis:62px}#nu510-stores .nu154-store-info h3{font-size:15px}}
+#nu510-stores .nu154-store-row:focus-visible{outline:2px solid #7132bf;outline-offset:2px}
+#nu512-store-filter [data-shop-name][hidden]{display:none!important}
+</style>
+<div class="nu154-store-row" aria-label="Lojas disponíveis" tabindex="0">
 {% for shop in marketplace_stores %}
 {% set has_menu=shop.slug in (menu_stores|map(attribute='slug')|list) %}
-<article class="vitrine-store nu510-store-card{% if shop.slug=='adega-sede-zero' %} nu513-sede-card{% endif %}">
-{% if shop.avatar_filename %}<img src="/uploads/{{shop.avatar_filename|urlencode}}" alt="" width="62" height="62">{% else %}<span class="nu510-store-placeholder" aria-hidden="true">▦</span>{% endif %}
-<div><h3>{{shop.display_name}}</h3><small>{{shop.shop_status.label}}</small></div><a href="/p/{{shop.slug|urlencode}}{{'/menu' if has_menu else ''}}">Ver loja <span aria-hidden="true">›</span></a>
+<article class="nu154-store">
+<div class="nu154-store-head">
+{% if shop.avatar_filename %}<img class="nu154-store-logo" src="/uploads/{{shop.avatar_filename|urlencode}}" alt="" loading="lazy">{% else %}<span class="nu154-store-logo" aria-hidden="true">▦</span>{% endif %}
+<div class="nu154-store-info"><h3>{{shop.display_name}}</h3><span class="nu154-store-status{% if shop.shop_status.open %} is-open{% endif %}">{{shop.shop_status.label}}</span></div>
+</div><a class="nu154-store-cta" href="/p/{{shop.slug|urlencode}}{{'/menu' if has_menu else ''}}">Ver loja ›</a>
 </article>{% endfor %}
-{% if multi %}</div>{% endif %}
+{% for shop in mini_showcase|default([]) %}
+<article class="nu154-store">
+<div class="nu154-store-head">
+{% if shop.has_logo %}<img class="nu154-store-logo" src="/mini/{{shop.id|urlencode}}/identidade/logo" alt="" loading="lazy">{% else %}<span class="nu154-store-logo" aria-hidden="true">▦</span>{% endif %}
+<div class="nu154-store-info"><h3>{{shop.name}}</h3><span class="nu154-store-status{% if shop.is_open %} is-open{% endif %}">{{'Aberto' if shop.is_open else 'Fechado'}}</span></div>
+</div><a class="nu154-store-cta" href="/mini/{{shop.id|urlencode}}">Ver catálogo ›</a>
+</article>{% endfor %}
+</div>
 <a class="nu512-more-stores" href="/lojas?city={{city|urlencode}}">Ver mais lojas ›</a>
 {% if selected_store %}<p class="nu510-filter-note">Exibindo produtos de {{selected_store.display_name}}. <a href="/?city={{city|urlencode}}">Ver todas as lojas</a></p>{% endif %}
 </section>
