@@ -89,3 +89,60 @@ def test_public_menu_requires_approval_and_correct_plan():
     with pytest.raises(HTTPException):public_shop(c,'a')
     c.execute("UPDATE professionals SET blocked=0");c.execute("UPDATE merchant_draft_public147 SET valid_until='2000-01-01'")
     with pytest.raises(HTTPException):public_shop(c,'a')
+
+
+def test_merchant_switch_and_admin_queue_keep_existing_drafts():
+    from nowup_merchant_drafts143 import merchant_list, approval_queue, public_shop, today_br
+    c=sqlite3.connect(":memory:");c.row_factory=sqlite3.Row
+    c.execute("CREATE TABLE users(id INTEGER PRIMARY KEY,is_active INTEGER)")
+    c.executemany("INSERT INTO users VALUES(?,1)",[(1,),(2,)])
+    c.execute("CREATE TABLE professionals(user_id INTEGER,display_name TEXT,blocked INTEGER,admission_status TEXT)")
+    c.executemany("INSERT INTO professionals VALUES(?,?,0,'approved')",[(1,'Principal A'),(2,'Principal B')])
+    migrate(c)
+    c.executemany("INSERT INTO merchant_drafts143(id,owner_user_id,name,phone,plan_kind,created_at) VALUES(?,?,?,?,?,'today')",[
+        ('a',1,'Antiga','5512999999999','simple'),('b',1,'Nova','5512999999999','simple'),('c',2,'Outra','5512999999999','complete')])
+    c.execute("INSERT INTO merchant_draft_brand143(draft_id,subscription_request) VALUES('b','simple')")
+    c.execute("INSERT INTO merchant_draft_public147(draft_id,state) VALUES('b','pending')")
+    assert [(r['id'],r['publication_state']) for r in merchant_list(c,1)]==[('a','draft'),('b','pending')]
+    assert [r['id'] for r in merchant_list(c,2)]==['c']
+    queue={r['id']:r for r in approval_queue(c)}
+    assert queue['a']['state']=='draft' and queue['b']['state']=='pending'
+    assert queue['c']['plan_kind']=='complete' and queue['c']['principal_name']=='Principal B'
+    with pytest.raises(HTTPException):public_shop(c,'b')
+    c.execute("UPDATE merchant_draft_public147 SET state='active',valid_until=? WHERE draft_id='b'",(today_br().isoformat(),))
+    assert public_shop(c,'b')['name']=='Nova'
+    with pytest.raises(HTTPException):public_shop(c,'a')
+
+
+def test_create_sends_authorized_request_without_auto_publication(tmp_path):
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+    from nowup_merchant_drafts143 import install, approval_queue, public_shop
+    filename=tmp_path/'mini.db'
+    def db():
+        conn=sqlite3.connect(filename);conn.row_factory=sqlite3.Row
+        return conn
+    with db() as c:
+        c.execute("CREATE TABLE users(id INTEGER PRIMARY KEY,is_active INTEGER)")
+        c.execute("INSERT INTO users VALUES(1,1)")
+        c.execute("CREATE TABLE professionals(user_id INTEGER,display_name TEXT,slug TEXT,blocked INTEGER,admission_status TEXT)")
+        c.execute("INSERT INTO professionals VALUES(1,'Principal','principal',0,'approved')")
+        migrate(c)
+    app=FastAPI()
+    def require_user(request,role):
+        if request.headers.get('x-test-role')!=role:raise HTTPException(403)
+        return {'id':1}
+    install({'app':app,'db':db,'require_user':require_user,'templates':None,'normalize_phone':lambda phone:phone,'now_iso':lambda:'2026-12-09'})
+    with TestClient(app) as client:
+        res=client.post('/painel/meus-comercios143',data={'name':'Loja 2','phone':'12999999999','consent':1},headers={'x-test-role':'professional'},follow_redirects=False)
+        assert res.status_code==303
+        draft_id=res.headers['location'].rsplit('/',1)[-1]
+        with db() as c:
+            row=approval_queue(c)[0]
+            assert row['id']==draft_id and row['state']=='pending' and row['subscription_request']=='simple'
+            with pytest.raises(HTTPException):public_shop(c,draft_id)
+        res=client.post('/admin/mini-cardapios147/'+draft_id,data={'action':'approve','valid_until':'2099-12-31'},headers={'x-test-role':'professional'},follow_redirects=False)
+        assert res.status_code==403
+        res=client.post('/admin/mini-cardapios147/'+draft_id,data={'action':'approve','valid_until':'2099-12-31'},headers={'x-test-role':'admin'},follow_redirects=False)
+        assert res.status_code==303
+        with db() as c:assert public_shop(c,draft_id)['name']=='Loja 2'

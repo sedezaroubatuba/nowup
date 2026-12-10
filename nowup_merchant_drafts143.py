@@ -50,6 +50,24 @@ def migrate(conn):
     conn.execute("CREATE INDEX IF NOT EXISTS idx_merchant_drafts143_owner ON merchant_drafts143(owner_user_id)")
     conn.execute("CREATE INDEX IF NOT EXISTS idx_merchant_draft_products143_draft ON merchant_draft_products143(draft_id)")
 
+def merchant_list(conn, uid):
+    return conn.execute("""SELECT d.id,d.name,d.plan_kind,d.created_at,
+        COALESCE(p.state,'draft') AS publication_state,
+        COALESCE(p.valid_until,'') AS valid_until
+        FROM merchant_drafts143 d LEFT JOIN merchant_draft_public147 p ON p.draft_id=d.id
+        WHERE d.owner_user_id=? ORDER BY d.created_at,d.id""",(uid,)).fetchall()
+
+def approval_queue(conn):
+    return conn.execute("""SELECT d.id,d.name,d.plan_kind,
+        COALESCE(p.state,'draft') AS state,COALESCE(p.valid_until,'') AS valid_until,
+        COALESCE(b.subscription_request,'') AS subscription_request,
+        pro.display_name AS principal_name
+        FROM merchant_drafts143 d
+        LEFT JOIN merchant_draft_public147 p ON p.draft_id=d.id
+        LEFT JOIN merchant_draft_brand143 b ON b.draft_id=d.id
+        LEFT JOIN professionals pro ON pro.user_id=d.owner_user_id
+        ORDER BY d.created_at DESC,d.id""").fetchall()
+
 def owned(conn, uid, draft_id):
     row=conn.execute("SELECT * FROM merchant_drafts143 WHERE id=? AND owner_user_id=?",(draft_id,uid)).fetchone()
     if not row:raise HTTPException(404,"Comércio não encontrado.")
@@ -124,12 +142,12 @@ def install(g):
         owner=uid(request);conn=db()
         try:
             principal=conn.execute("SELECT display_name,slug FROM professionals WHERE user_id=?",(owner,)).fetchone()
-            rows=conn.execute("SELECT * FROM merchant_drafts143 WHERE owner_user_id=? ORDER BY created_at DESC",(owner,)).fetchall()
+            rows=merchant_list(conn,owner)
             return templates.TemplateResponse("merchant_drafts143.html",{"request":request,"primary":principal,"drafts":rows,"plan_labels":PLAN_LABELS},headers=headers)
         finally:conn.close()
 
     @app.post(base)
-    def create(request:Request,name:str=Form(...),phone:str=Form(...),display_mode:str=Form("catalog"),plan_kind:str=Form("simple")):
+    def create(request:Request,name:str=Form(...),phone:str=Form(...),display_mode:str=Form("catalog"),plan_kind:str=Form("simple"),consent:int=Form(0)):
         plan_kind=validate_plan(plan_kind)
         owner=uid(request); clean=name.strip()[:120]; number=g["normalize_phone"](phone)
         if not clean or not number or display_mode not in ("profile","gallery","catalog"):raise HTTPException(400,"Informe nome, WhatsApp e modo válidos.")
@@ -138,6 +156,9 @@ def install(g):
             if not conn.execute("SELECT 1 FROM professionals WHERE user_id=?",(owner,)).fetchone():raise HTTPException(403)
             draft_id=secrets.token_urlsafe(18)
             conn.execute("INSERT INTO merchant_drafts143(id,owner_user_id,name,phone,display_mode,plan_kind,created_at) VALUES(?,?,?,?,?,?,?)",(draft_id,owner,clean,"55"+number,display_mode,plan_kind,g["now_iso"]()))
+            if consent==1:
+                conn.execute("INSERT INTO merchant_draft_brand143(draft_id,subscription_request) VALUES(?,?)",(draft_id,plan_kind))
+                conn.execute("INSERT INTO merchant_draft_public147(draft_id,state) VALUES(?,'pending')",(draft_id,))
             conn.commit()
         finally:conn.close()
         return RedirectResponse(base+"/"+draft_id,303,headers=headers)
@@ -222,7 +243,10 @@ def install(g):
                 conn.execute("UPDATE merchant_draft_public147 SET state='paused' WHERE draft_id=?",(draft_id,))
             elif action=="request" and consent==1 and draft["plan_kind"]=="simple":
                 brand=conn.execute("SELECT subscription_request FROM merchant_draft_brand143 WHERE draft_id=?",(draft_id,)).fetchone()
-                if not brand or brand["subscription_request"]!="simple":raise HTTPException(400,"Solicite a contratação antes de publicar.")
+                if not brand:
+                    conn.execute("INSERT INTO merchant_draft_brand143(draft_id,subscription_request) VALUES(?,'simple')",(draft_id,))
+                elif brand["subscription_request"]!="simple":
+                    conn.execute("UPDATE merchant_draft_brand143 SET subscription_request='simple' WHERE draft_id=?",(draft_id,))
                 row=conn.execute("SELECT state,valid_until FROM merchant_draft_public147 WHERE draft_id=?",(draft_id,)).fetchone()
                 if row:
                     if row["state"]!="active" or row["valid_until"]<today_br().isoformat():
@@ -237,7 +261,7 @@ def install(g):
     def admin_mini(request:Request):
         require_user(request,"admin");conn=db()
         try:
-            rows=conn.execute("SELECT d.id,d.name,d.plan_kind,p.state,p.valid_until FROM merchant_draft_public147 p JOIN merchant_drafts143 d ON d.id=p.draft_id ORDER BY d.name").fetchall()
+            rows=approval_queue(conn)
             return templates.TemplateResponse("merchant_mini_admin147.html",{"request":request,"rows":rows,"today":today_br().isoformat()},headers=headers)
         finally:conn.close()
 
