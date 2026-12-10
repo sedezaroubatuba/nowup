@@ -198,3 +198,60 @@ def test_home_store_cards_share_layout_and_keep_individual_destinations():
     assert '/p/sede-zero/menu' in rendered and '/mini/bela-brisa' in rendered
     assert 'Loja fechada' in rendered and 'Aberto' in rendered
     assert '{% if mini_showcase and not showcase_store %}' in home
+
+
+def test_catalog_consultation_price_optional_and_no_cart(tmp_path):
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+    from nowup_merchant_drafts143 import install
+    from jinja2 import Environment, FileSystemLoader, select_autoescape
+    filename=tmp_path/'catalog.db'
+    def db():
+        conn=sqlite3.connect(filename);conn.row_factory=sqlite3.Row
+        return conn
+    with db() as c:
+        c.execute("CREATE TABLE users(id INTEGER PRIMARY KEY)")
+        c.execute("INSERT INTO users VALUES(1)")
+        migrate(c);migrate(c)
+        c.execute("INSERT INTO merchant_drafts143(id,owner_user_id,name,phone,created_at) VALUES('a',1,'Loja A','5512999999999','today')")
+    app=FastAPI()
+    install({'app':app,'db':db,'require_user':lambda request,role:{'id':1},'templates':None,'normalize_phone':lambda p:p,'now_iso':lambda:'2026-12-10'})
+    route='/painel/meus-comercios143/a/produto'
+    with TestClient(app) as client:
+        assert client.post(route,data={'name':'Modelo A','category':'Novidades','catalog_only':1,'value':''},follow_redirects=False).status_code==303
+        assert client.post(route,data={'name':'Modelo B','category':'Novidades','catalog_only':1,'value':'19,90'},follow_redirects=False).status_code==303
+        assert client.post(route,data={'name':'Produto normal','value':'10'},follow_redirects=False).status_code==303
+        assert client.post(route,data={'name':'Sem preço no carrinho','value':''},follow_redirects=False).status_code==400
+    with db() as c:
+        products=c.execute("SELECT * FROM merchant_draft_products143 ORDER BY name").fetchall()
+        draft=dict(c.execute("SELECT * FROM merchant_drafts143").fetchone())
+        assert [(p['price_cents'],p['catalog_only']) for p in products]==[(0,1),(1990,1),(1000,0)]
+    env=Environment(loader=FileSystemLoader('templates'),autoescape=select_autoescape())
+    t=env.get_template('merchant_mini_preview147.html')
+    def render(mode,public):
+        return t.render(draft=dict(draft,display_mode=mode),products=products,brand=None,is_public=public,image_base='/mini/a')
+    html=render('catalog',True)
+    assert 'data-gallery="Novidades"' in html and 'data-share-group="Novidades"' in html
+    assert html.count('class="qty"')==1
+    assert 'R$ 19,90' in html and 'R$ 0,00' not in html.split('id="total"')[0]
+    assert 'og:title' in html
+    gallery=render('gallery',True)
+    assert 'class="qty"' not in gallery and 'id="send"' not in gallery
+    private=render('gallery',False)
+    assert 'class="contact"' not in private and 'data-share-group="Novidades"' not in private
+
+
+def test_mini_editor_photo_section_and_crop_assets():
+    from pathlib import Path
+    from jinja2 import Environment
+    source=Path("templates/merchant_draft_editor143.html").read_text(encoding="utf-8")
+    Environment().parse(source)
+    assert 'id="catalogo-fotos"' in source
+    assert 'fields(gallery=True)' in source
+    assert 'name="catalog_only" value="1"' in source
+    assert '/static/photo-preview-20261209.js' in source
+    assert '/static/photo-preview-20261209.css' in source
+    js=Path("static/photo-preview-20261209.js").read_text(encoding="utf-8")
+    assert 'data-zoom' in js and 'data-confirm' in js and 'data-fit' in js
+    assert 'pointermove' in js and 'toBlob' in js
+    assert 'showThumb(input,cropped)' in js
