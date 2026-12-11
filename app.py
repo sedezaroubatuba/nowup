@@ -3268,10 +3268,34 @@ def authorized_order_chat(request, order_id):
     u=current_user(request)
     if not u: raise HTTPException(401,"Entre para conversar sobre o pedido")
     conn=db()
-    order=conn.execute("SELECT o.*,p.user_id AS owner_id FROM orders o JOIN professionals p ON p.id=o.professional_id WHERE o.id=?",(order_id,)).fetchone()
+    order=conn.execute("SELECT o.*,p.user_id AS owner_id,p.whatsapp AS store_whatsapp FROM orders o JOIN professionals p ON p.id=o.professional_id WHERE o.id=?",(order_id,)).fetchone()
     if not order or not ((u["role"]=="customer" and order["customer_id"]==u["id"]) or (u["role"]=="professional" and order["owner_id"]==u["id"])):
         conn.close(); raise HTTPException(403,"Pedido não disponível para esta conta")
     return conn,u,order
+
+# Contact is available only while a confirmed order is active.
+def order_chat_whatsapp_url(order, role):
+    if order["status"] not in {"confirmed","preparing","ready","out_for_delivery"}:
+        return ""
+    if role not in {"customer","professional"}:
+        return ""
+    number=normalize_phone(order["store_whatsapp"] if role=="customer" else order["customer_phone"])
+    if not number:
+        return ""
+    message=f"Olá! Gostaria de conversar sobre o pedido {order['order_code']} do NowUp."
+    return "https://wa.me/55"+number+"?text="+quote(message,safe="")
+
+@app.get("/pedidos/{order_id}/conversa/whatsapp")
+def order_chat_whatsapp(request: Request, order_id: int):
+    conn,u,order=authorized_order_chat(request,order_id)
+    try:
+        url=order_chat_whatsapp_url(order,u["role"])
+        if not url:
+            raise HTTPException(409,"O WhatsApp só está disponível após o aceite de um pedido ativo.")
+        return RedirectResponse(url,303,headers={"Cache-Control":"private, no-store"})
+    finally:
+        conn.close()
+
 
 @app.get("/pedidos/{order_id}/conversa")
 def order_chat_read(request: Request, order_id: int, after: int=0):
@@ -3287,7 +3311,7 @@ def order_chat_read(request: Request, order_id: int, after: int=0):
             filename=item.pop('filename');mime=item.pop('content_type');size=item.pop('size_bytes')
             if rid:item['attachment']={'id':rid,'filename':filename,'content_type':mime,'size_bytes':size}
             messages.append(item)
-        return JSONResponse({'messages':messages,'role':u['role'],'status':order['status'],'closed':order['status'] in {'completed','cancelled','rejected','whatsapp_finalized'}},headers={'Cache-Control':'private, no-store'})
+        return JSONResponse({'messages':messages,'role':u['role'],'status':order['status'],'closed':order['status'] in {'completed','cancelled','rejected','whatsapp_finalized'},'whatsapp_available':bool(order_chat_whatsapp_url(order,u['role']))},headers={'Cache-Control':'private, no-store'})
     finally:conn.close()
 
 @app.post("/pedidos/{order_id}/conversa")
