@@ -14,7 +14,7 @@ def checkout(tmp_path,monkeypatch):
     import admin_customization,email_verification
     monkeypatch.setattr(admin_customization,'DB_PATH',m.DB_PATH);monkeypatch.setattr(email_verification,'DB_PATH',m.DB_PATH)
     monkeypatch.setattr(cms,'DB_PATH',m.DB_PATH);monkeypatch.setattr(cms,'UPLOAD_DIR',uploads)
-    m.init_db();m.nowup_push75.initialize();m.nowup_alerts112.initialize()
+    m.init_db();m.nowup_home210.initialize();m.nowup_push75.initialize();m.nowup_alerts112.initialize()
     with m.db() as c:
         stamp=datetime.now(timezone.utc).isoformat()
         current=datetime.now(m.SAO_PAULO_TZ)
@@ -23,6 +23,7 @@ def checkout(tmp_path,monkeypatch):
         merchant_id=c.execute("""INSERT INTO professionals(user_id,slug,display_name,created_at,city,plan_active,is_premium,offer_mode,business_status,business_hours,allows_pickup,minimum_order_cents,admission_status)
             VALUES(?, 'loja-a247', 'Loja Auditoria', ?, 'Ubatuba','ambos',1,'menu','open',?,1,0,'approved')""",(merchant,stamp,hours)).lastrowid
         pro=c.execute("SELECT * FROM professionals WHERE id=?",(merchant_id,)).fetchone()
+        c.execute("UPDATE professionals SET whatsapp='5512987654321' WHERE id=?",(pro['id'],))
         product=c.execute("INSERT INTO products(professional_id,name,price_cents,extras_mode,created_at,updated_at) VALUES(?,'Auditoria',300,'none',?,?)",(pro['id'],stamp,stamp)).lastrowid
         uid=c.execute("INSERT INTO users(role,name,email,password_hash,created_at) VALUES('customer','Audit','audit247@example.invalid','unused',?)",(stamp,)).lastrowid
     customer={'id':uid,'role':'customer'}

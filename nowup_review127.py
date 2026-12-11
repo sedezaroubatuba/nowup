@@ -7,10 +7,19 @@ from fastapi.responses import RedirectResponse, JSONResponse
 EARLY={'new','awaiting_payment','reviewing','revision_approved'}
 
 def initialize(conn):
-    conn.execute('''CREATE TABLE IF NOT EXISTS order_revisions(id INTEGER PRIMARY KEY AUTOINCREMENT,order_id INTEGER NOT NULL,items_json TEXT NOT NULL,total_cents INTEGER NOT NULL,state TEXT NOT NULL DEFAULT 'pending',message TEXT NOT NULL DEFAULT '',created_at TEXT NOT NULL)''')
+    conn.execute('''CREATE TABLE IF NOT EXISTS order_revisions(id INTEGER PRIMARY KEY AUTOINCREMENT,order_id INTEGER NOT NULL,items_json TEXT NOT NULL,total_cents INTEGER NOT NULL,state TEXT NOT NULL DEFAULT 'pending',message TEXT NOT NULL DEFAULT '',created_at TEXT NOT NULL,delivery_json424 TEXT NOT NULL DEFAULT '{}')''')
     conn.execute('CREATE INDEX IF NOT EXISTS idx_revision_order ON order_revisions(order_id,id)')
     if 'delivery_json424' not in {r['name'] for r in conn.execute('PRAGMA table_info(order_revisions)')}:
-        conn.execute("ALTER TABLE order_revisions ADD COLUMN delivery_json424 TEXT NOT NULL DEFAULT '{}'")
+        if getattr(conn,'dialect','sqlite')=='postgres':
+            conn.execute("ALTER TABLE order_revisions ADD COLUMN IF NOT EXISTS delivery_json424 TEXT NOT NULL DEFAULT '{}'")
+        else:
+            import sqlite3
+            try:
+                conn.execute("ALTER TABLE order_revisions ADD COLUMN delivery_json424 TEXT NOT NULL DEFAULT '{}'")
+            except sqlite3.OperationalError as exc:
+                # Another connection may finish this exact migration first.
+                if str(exc).lower()!='duplicate column name: delivery_json424' or 'delivery_json424' not in {r['name'] for r in conn.execute('PRAGMA table_info(order_revisions)')}:
+                    raise
 
 def build_items(conn,order,keep,quantities,additions,prices=None):
     original=conn.execute('SELECT * FROM order_items WHERE order_id=? ORDER BY id',(order['id'],)).fetchall()
@@ -53,7 +62,10 @@ def install(g):
     def data(oid):
         c=db()
         try:
-            initialize(c)
+            # Startup normally owns schema setup; avoid DDL for every tracking page.
+            if 'delivery_json424' not in {col['name'] for col in c.execute('PRAGMA table_info(order_revisions)')}:
+                initialize(c)
+                c.commit()
             r=c.execute('SELECT * FROM order_revisions WHERE order_id=? ORDER BY id DESC LIMIT 1',(oid,)).fetchone()
             return dict(r)|{'items':json.loads(r['items_json']),'delivery':json.loads(r['delivery_json424'])} if r else None
         finally:c.close()

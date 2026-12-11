@@ -6,6 +6,12 @@ router = APIRouter()
 G = {}
 def configure(g):
     G.update(g)
+    # Reinitialize against the active database at startup (including isolated test databases).
+    if initialize not in G['app'].router.on_startup:
+        G['app'].router.add_event_handler('startup', initialize)
+    initialize()
+
+def initialize():
     with closing(G['db']()) as c, c:
         c.executescript('''CREATE TABLE IF NOT EXISTS home_settings210(id INTEGER PRIMARY KEY CHECK(id=1), seconds INTEGER NOT NULL DEFAULT 1);
 CREATE TABLE IF NOT EXISTS home_banners210(id INTEGER PRIMARY KEY,title TEXT NOT NULL,image TEXT NOT NULL,active INTEGER NOT NULL DEFAULT 1,position INTEGER NOT NULL DEFAULT 0);

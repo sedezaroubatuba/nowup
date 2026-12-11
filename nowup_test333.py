@@ -163,7 +163,12 @@ def install(G):
             return Response('O teste foi encerrado. Reabra o modo de teste no ADM.',status_code=409)
         if not mode or request.url.path.startswith(PREFIX):
             return await call_next(request)
-        user=G['current_user'](request)
+        # Validate the production administrator independently of the simulated
+        # customer/merchant path. The public-role filter is not a sandbox login.
+        from contextlib import closing
+        from nowup_security import session_user
+        with closing(G['db']()) as conn:
+            user=session_user(conn,request.cookies.get('nowup_session'))
         if not user or user['role']!='admin' or tickets.get(mode)!=(user['id'],ticket_key(request)):
             return HTMLResponse('O acesso ao teste expirou. <form method="post" action="'+PREFIX+'/sair"><button>Voltar ao NowUp real</button></form>',status_code=403,headers={'Cache-Control':'no-store'})
         playground=instances.get(user['id'])

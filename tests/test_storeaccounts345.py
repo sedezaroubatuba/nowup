@@ -143,8 +143,9 @@ def test_exclusive_customer_store_keeps_merchant_entry_separate(setup345):
     assert response.status_code==303 and response.headers['location']=='/painel'
     assert 'HttpOnly' in response.headers['set-cookie']
     assert not client.cookies.get('nowup_loja345_'+str(a['id']))
+    assert client.cookies.get('nowup_merchant_session') and not client.cookies.get('nowup_session')
     with main.db() as c:
-        session=c.execute('SELECT user_id,store_id345 FROM sessions WHERE token=?',(client.cookies.get('nowup_session'),)).fetchone()
+        session=c.execute('SELECT user_id,store_id345 FROM sessions WHERE token=?',(client.cookies.get('nowup_merchant_session'),)).fetchone()
         assert session['user_id']==a['user_id'] and not session['store_id345']
     assert client.get('/painel/kanban228').status_code==200
     for p in (a,b):
@@ -249,3 +250,32 @@ def test_foreground_alerts_use_store_scoped_session(setup345):
     assert response.status_code==200
     assert any(n['message']=='Aviso privado da loja' for n in response.json()['notifications'])
     assert client.get('/p/'+other['slug']+'/avisos203?after=0').status_code==401
+
+
+def test_marketplace_and_merchant_sessions_can_coexist_and_logout_independently(setup345):
+    main,(a,b),_=setup345
+    client=TestClient(main.app,headers={'Origin':'http://testserver'},follow_redirects=False)
+    with main.db() as conn:
+        owner=conn.execute('SELECT * FROM users WHERE id=?',(a['user_id'],)).fetchone()
+        conn.execute('UPDATE users SET password_hash=?,email_verified=1 WHERE id=?',(main.hash_password('independent-merchant-345'),owner['id']))
+    customer=client.post('/entrar',data={'email':'shared345@example.com','password':'market-password345','tipo':'cliente'})
+    assert customer.status_code==303 and client.cookies.get('nowup_session')
+    customer_token=client.cookies.get('nowup_session')
+    merchant=client.post('/entrar',data={'email':owner['email'],'password':'independent-merchant-345','tipo':'profissional'})
+    assert merchant.status_code==303 and merchant.headers['location']=='/painel'
+    merchant_token=client.cookies.get('nowup_merchant_session')
+    assert merchant_token and merchant_token!=customer_token
+    assert client.cookies.get('nowup_session')==customer_token
+    assert client.get('/painel/kanban228').status_code==200
+    assert client.get('/cliente').status_code==200
+    response=client.post('/painel/sair')
+    assert response.status_code==303 and not client.cookies.get('nowup_merchant_session')
+    assert client.cookies.get('nowup_session')==customer_token
+    assert client.get('/painel/kanban228').status_code in (401,403)
+    assert client.get('/cliente').status_code==200
+    assert client.post('/entrar',data={'email':owner['email'],'password':'independent-merchant-345','tipo':'profissional'}).status_code==303
+    merchant_token=client.cookies.get('nowup_merchant_session')
+    assert client.post('/sair').status_code==303
+    assert not client.cookies.get('nowup_session')
+    assert client.cookies.get('nowup_merchant_session')==merchant_token
+    assert client.get('/painel/kanban228').status_code==200

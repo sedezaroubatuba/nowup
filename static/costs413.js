@@ -2,7 +2,7 @@
 (()=>{'use strict';
  const root=document.querySelector('.pro-dashboard');
  if(!root)return;
- let config={costs:{}};
+ let config=null;
  const parse=value=>{
   const raw=String(value||'').trim().replace(/\s/g,'');
   if(!raw)return NaN;
@@ -21,7 +21,7 @@
     const input=document.createElement('input');
     input.name='cost_price413';input.inputMode='decimal';input.required=false;
     input.placeholder='Se vazio, usar margem ilustrativa de 20%';
-    if(id && config.costs?.[id]!==undefined)input.value=(config.costs[id]/100).toFixed(2).replace('.',',');
+    input.addEventListener('input',()=>{input.dataset.edited456='1';});
     label.append(input);
     const present=document.createElement('input');present.type='hidden';present.name='cost_present456';present.value='1';form.append(present);
     const info=document.createElement('small');info.className='nu456-margin-info';
@@ -30,10 +30,13 @@
    }
    const cost=label.querySelector('[name=cost_price413]');
    if(!cost)return;
-   if(id&&config.costs?.[id]!==undefined&&cost.dataset.loaded456!=='1'){
-    cost.value=(config.costs[id]/100).toFixed(2).replace('.',',');
+   if(config && cost.dataset.loaded456!=='1'){
+    cost.dataset.loaded456='1';
+    if(id&&config.costs?.[id]!==undefined&&cost.dataset.edited456!=='1'&&!cost.value){
+     cost.value=(config.costs[id]/100).toFixed(2).replace('.',',');
+     form.dispatchEvent(new Event('input',{bubbles:true}));
+    }
    }
-   cost.dataset.loaded456='1';
    if(!form.dataset.margin456){
     form.dataset.margin456='1';
     const update=()=>{
