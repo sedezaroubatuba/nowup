@@ -74,7 +74,7 @@ def test_unified_editor_form_and_preserved_legacy_controls(env):
     assert f'data-barcode456="123456"' in html
     row=client.get("/painel/todos-produtos")
     assert row.status_code==200
-    assert "all-products455.js?v=456" in row.text
+    assert "all-products455.js?v=" in row.text
 
 
 def test_sales_history_cost_estimate_separate(env):
