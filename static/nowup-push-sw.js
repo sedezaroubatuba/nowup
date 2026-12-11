@@ -10,7 +10,28 @@ self.addEventListener('notificationclick',event=>{
   try{url=new URL(event.notification.data?.url||'/app',self.location.origin)}catch(_){url=new URL('/app',self.location.origin)}
   const valid=url.origin===self.location.origin&&!url.username&&!url.password&&(url.pathname==='/app'||url.pathname==='/painel'||url.pathname==='/cliente'||url.pathname==='/suporte'||/^\/pedido\/[A-Za-z0-9_-]+$/.test(url.pathname)||/^\/p\/[A-Za-z0-9_-]+\/(pedido\/[A-Za-z0-9_-]+|pedidos|suporte)$/.test(url.pathname));
   if(!valid)url=new URL('/app',self.location.origin);
-  event.waitUntil((async()=>{if(clients.matchAll){const windows=await clients.matchAll({type:'window',includeUncontrolled:true});for(const client of windows){try{const current=new URL(client.url);const scope=path=>(/^\/p\/([^/]+)\//.exec(path)||[])[1]||'';if(current.origin===url.origin&&scope(current.pathname)===scope(url.pathname)&&client.navigate&&client.focus){const moved=await client.navigate(url.href);if(moved)return await client.focus()}}catch(_){}}}return clients.openWindow(url.href)})());
+  // Reuse only windows of the same role and storefront. Root paths are not one app.
+  const appContext=target=>{
+    const path=target.pathname;
+    if(path==='/app/lojista'||path==='/lojista/entrar'||path==='/painel'||path.startsWith('/painel/')||(path==='/entrar'&&target.searchParams.get('tipo')==='profissional')||(/\/pedido\//.test(path)&&target.searchParams.get('lojista')==='1'))return 'merchant';
+    if(path==='/admin'||path.startsWith('/admin/'))return 'admin';
+    const match=/^\/p\/([^/]+)(?:\/|$)/.exec(path);
+    return match?'store:'+match[1]:'customer';
+  };
+  event.waitUntil((async()=>{
+    if(clients.matchAll){
+      const windows=await clients.matchAll({type:'window',includeUncontrolled:true});
+      for(const client of windows){
+        try{
+          const current=new URL(client.url);
+          if(current.origin===url.origin&&appContext(current)===appContext(url)&&client.navigate&&client.focus){
+            const moved=await client.navigate(url.href);if(moved)return await client.focus();
+          }
+        }catch(_){}
+      }
+    }
+    return clients.openWindow(url.href);
+  })());
 });
 
 // V182: use the SAME worker as order notifications. No offline order queue,

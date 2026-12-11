@@ -249,3 +249,15 @@ def test_foreground_alerts_use_store_scoped_session(setup345):
     assert response.status_code==200
     assert any(n['message']=='Aviso privado da loja' for n in response.json()['notifications'])
     assert client.get('/p/'+other['slug']+'/avisos203?after=0').status_code==401
+
+
+def test_merchant_session_check_does_not_inherit_marketplace_customer(setup345):
+    main,_,_=setup345
+    client=TestClient(main.app,headers={'Origin':'http://testserver'},follow_redirects=False)
+    client.cookies.set('nowup_session','market345')
+    customer=client.get('/sessao420').json()
+    assert customer['authenticated'] and customer['role']=='customer'
+    merchant=client.get('/sessao420?tipo=profissional').json()
+    assert merchant=={'authenticated':False,'role':None,'user_id':None}
+    assert client.get('/sessao420').json()==customer
+    assert client.get('/painel/kanban228').status_code==401
