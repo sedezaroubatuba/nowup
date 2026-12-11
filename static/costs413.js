@@ -3,6 +3,7 @@
  const root=document.querySelector('.pro-dashboard');
  if(!root)return;
  let config={costs:{}};
+ let configLoaded=false;
  const parse=value=>{
   const raw=String(value||'').trim().replace(/\s/g,'');
   if(!raw)return NaN;
@@ -33,7 +34,7 @@
    if(id&&config.costs?.[id]!==undefined&&cost.dataset.loaded456!=='1'){
     cost.value=(config.costs[id]/100).toFixed(2).replace('.',',');
    }
-   cost.dataset.loaded456='1';
+   if(configLoaded)cost.dataset.loaded456='1';
    if(!form.dataset.margin456){
     form.dataset.margin456='1';
     const update=()=>{
@@ -43,6 +44,7 @@
      const margin=(price-actual)/price*100;
      node.textContent='Margem bruta calculada com custo informado: '+margin.toLocaleString('pt-BR',{maximumFractionDigits:2})+'%.';
     };
+    cost.addEventListener('input',()=>{cost.dataset.loaded456='1';});
     form.addEventListener('input',update);
     update();
    }
@@ -52,6 +54,7 @@
   try{const response=await fetch('/painel/custos/config',{credentials:'same-origin',cache:'no-store'});
    if(response.ok)config=await response.json();
   }catch(_){}
+  configLoaded=true;
   apply();
  }
  let pending=false;

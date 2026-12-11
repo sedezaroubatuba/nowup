@@ -3459,6 +3459,7 @@ app.router.add_event_handler('startup',nowup_banners207.initialize)
 import nowup_home210
 nowup_home210.configure(globals())
 app.include_router(nowup_home210.router)
+app.router.add_event_handler('startup', nowup_home210.initialize)
 
 # V227: novo ADM conectado; usa o banco e a sessão atuais.
 import nowup_admin227
