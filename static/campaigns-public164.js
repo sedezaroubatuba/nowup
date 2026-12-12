@@ -18,7 +18,31 @@ for(const root of document.querySelectorAll('[data-campaign-feed]')){
  card.append(copy);slot.replaceChildren(card);pause.hidden=items.length<2&&reduced.matches;next.hidden=items.length<2;pause.textContent=paused?'Reproduzir':'Pausar';pause.setAttribute('aria-pressed',String(paused));schedule();}
  pause.addEventListener('click',()=>{if(!items.length)return;paused=!paused;render();});
  next.addEventListener('click',()=>{if(!items.length)return;index=(index+1)%items.length;render();});
- document.addEventListener('visibilitychange',schedule);
- fetch(endpoint,{cache:'no-store',credentials:'same-origin'}).then(r=>r.ok?r.json():null).then(data=>{if(!data||!Array.isArray(data.items))return;items=data.items.filter(c=>/^[A-Za-z0-9_-]{1,100}\.(jpg|jpeg|png|webp)$/.test(c.photo)&&[3,5,8,10].includes(c.duration)&&Number.isInteger(c.price_cents)&&c.price_cents>0);if(!items.length)return;root.hidden=false;render();}).catch(()=>{});
+ // Revalidate schedules, paused campaigns and store eligibility while the
+ // page remains open (including a PWA resumed from the background).
+ let refreshing=false;
+ function applyItems(fresh){
+  if(JSON.stringify(fresh)===JSON.stringify(items))return;
+  const current=items[index]?.campaign_key;
+  items=fresh;
+  index=Math.max(0,items.findIndex(c=>c.campaign_key===current));
+  if(!items.length){clearTimeout(timer);slot.replaceChildren();root.hidden=true;return;}
+  root.hidden=false;render();
+ }
+ async function refresh(){
+  if(refreshing||document.hidden||!root.isConnected)return;
+  refreshing=true;
+  try{
+   const r=await fetch(endpoint,{cache:'no-store',credentials:'same-origin'});
+   const data=r.ok?await r.json():null;
+   const fresh=Array.isArray(data?.items)?data.items.filter(c=>/^[A-Za-z0-9_-]{1,100}\.(jpg|jpeg|png|webp)$/.test(c.photo)&&[3,5,8,10].includes(c.duration)&&Number.isInteger(c.price_cents)&&c.price_cents>0):[];
+   applyItems(fresh);
+  }catch{applyItems([]);}
+  finally{refreshing=false;}
+ }
+ const interval=setInterval(()=>{if(!root.isConnected){clearInterval(interval);clearTimeout(timer);document.removeEventListener('visibilitychange',visibility);return;}refresh();},30000);
+ function visibility(){if(document.hidden)clearTimeout(timer);else{refresh();schedule();}}
+ document.addEventListener('visibilitychange',visibility);
+ refresh();
 }
 })();
