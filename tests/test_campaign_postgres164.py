@@ -2,7 +2,7 @@
 import os
 import unittest
 from datetime import datetime, timezone
-from nowup_campaigns164 import migrate, save, public_list, duplicate, delete, CampaignForbidden
+from nowup_campaigns164 import migrate, save, public_list, duplicate, delete, CampaignForbidden, InvalidCampaign
 from nowup_database239 import connect, initialize_postgres_helpers, finalize_postgres_constraints, close_pool
 
 TEST_DSN = 'postgresql://campaign_test:campaign_test@127.0.0.1:5432/campaign_test'
@@ -30,6 +30,8 @@ class PostgreSQLCampaignTests(unittest.TestCase):
         finalize_postgres_constraints()
         data = dict(title='Produto',label='OFERTA',price='9,90',background='03',motion='zoom',duration='5',status='published',product_id='200')
         with connect(None) as c:
+            with self.assertRaises(InvalidCampaign):
+                save(c,2,20,dict(data,product_id='9223372036854775808'),photo='example.jpg',now=now)
             key=save(c,2,20,data,photo='example.jpg',now=now)
             duplicate(c,key,2,20,now)
             self.assertEqual(len(public_list(c,20,now)),1)
