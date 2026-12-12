@@ -40,6 +40,11 @@ if(controls){for(const selector of ['[data-zoom]','[data-x]','[data-y]','[data-r
 root.querySelector('[data-photo-cancel]').addEventListener('click',()=>{reset();error.textContent='';});
 root.querySelector('[data-photo-confirm]').addEventListener('click',()=>{if(!source)return;const token=generation;draw();canvas.toBlob(blob=>{if(token!==generation)return;try{if(!blob||blob.size>5*1024*1024)throw Error();const transfer=new DataTransfer();transfer.items.add(new File([blob],'campanha.png',{type:'image/png'}));fields.photo.files=transfer.files;fields.photo.dispatchEvent(new Event('nowup-upload-reset250',{bubbles:true}));confirmed.value='1';controls.hidden=true;showUrl(URL.createObjectURL(blob));error.textContent='';}catch{error.textContent='Este navegador não permite confirmar o recorte. Use uma versão atualizada.';}},'image/png');});
 root.addEventListener('submit',e=>{if(fields.photo.files.length&&confirmed.value!=='1'){e.preventDefault();error.textContent='Confirme o recorte antes de salvar.';}});}
-root.querySelector('[data-play]').addEventListener('click',()=>{sync();card.dataset.running='false';void card.offsetWidth;card.dataset.running='true';});
+const play=root.querySelector('[data-play]'),duration=root.querySelector('[name=duration]'),reduced=window.matchMedia('(prefers-reduced-motion: reduce)');
+let previewPlaying=false,previewTimer;
+function previewCycle(){clearTimeout(previewTimer);if(!previewPlaying||document.hidden||!root.isConnected)return;sync();card.dataset.running='false';void card.offsetWidth;card.dataset.running='true';previewTimer=setTimeout(previewCycle,Number(duration.value)*1000);}
+play.addEventListener('click',()=>{previewPlaying=!previewPlaying;play.textContent=previewPlaying?'Pausar prévia':'Reproduzir prévia';play.setAttribute('aria-pressed',String(previewPlaying));if(previewPlaying)previewCycle();else{clearTimeout(previewTimer);card.dataset.running='false';}});
+duration.addEventListener('change',()=>{if(previewPlaying)previewCycle();});
+document.addEventListener('visibilitychange',()=>{if(document.hidden)clearTimeout(previewTimer);else if(previewPlaying)previewCycle();});
 sync();
 })();
