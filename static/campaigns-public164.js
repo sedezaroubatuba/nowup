@@ -1,0 +1,21 @@
+/* Independent public campaign rotator; never changes product or cart state. */
+(()=>{'use strict';
+const reduced=window.matchMedia('(prefers-reduced-motion: reduce)');
+for(const root of document.querySelectorAll('[data-campaign-feed]')){
+ const slug=root.dataset.campaignFeed;
+ const endpoint=slug==='global'?'/api/campanhas-animadas':'/api/loja/'+encodeURIComponent(slug)+'/campanhas-animadas';
+ const slot=root.querySelector('[data-campaign-slot]'),pause=root.querySelector('[data-campaign-pause]'),next=root.querySelector('[data-campaign-next]');
+ let items=[],index=0,timer=null,paused=reduced.matches;
+ const money=n=>new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'}).format(n/100);
+ function schedule(){clearTimeout(timer);if(!paused&&!document.hidden&&items.length>1)timer=setTimeout(()=>{index=(index+1)%items.length;render();},items[index].duration*1000);}
+ function render(){const c=items[index];if(!c)return;const card=document.createElement('article');card.className='nu-campaign';card.dataset.bg=c.background;card.dataset.motion=c.motion;card.dataset.running=String(!paused&&!reduced.matches);
+ const img=document.createElement('img');img.className='nu-campaign__image';img.alt='';img.src='/uploads/'+encodeURIComponent(c.photo);card.append(img);
+ const copy=document.createElement('div');copy.className='nu-campaign__copy';
+ for(const [tag,cls,txt] of [['span','label',c.label],['h3','title',c.title],['del','old',c.old_cents?money(c.old_cents):''],['strong','price',money(c.price_cents)]]){const el=document.createElement(tag);el.className='nu-campaign__'+cls;el.textContent=txt;copy.append(el);}
+ card.append(copy);slot.replaceChildren(card);pause.hidden=items.length<2;next.hidden=items.length<2;pause.textContent=paused?'Reproduzir':'Pausar';pause.setAttribute('aria-pressed',String(paused));schedule();}
+ pause.addEventListener('click',()=>{paused=!paused;if(paused){const card=slot.querySelector('.nu-campaign');if(card)card.dataset.running='false';}pause.textContent=paused?'Reproduzir':'Pausar';pause.setAttribute('aria-pressed',String(paused));schedule();});
+ next.addEventListener('click',()=>{index=(index+1)%items.length;render();});
+ document.addEventListener('visibilitychange',schedule);
+ fetch(endpoint,{cache:'no-store',credentials:'same-origin'}).then(r=>r.ok?r.json():null).then(data=>{if(!data||!Array.isArray(data.items))return;items=data.items.filter(c=>/^[A-Za-z0-9_-]{1,100}\.(jpg|jpeg|png|webp)$/.test(c.photo)&&[3,5,8,10].includes(c.duration)&&Number.isInteger(c.price_cents)&&c.price_cents>0);if(!items.length)return;root.hidden=false;render();}).catch(()=>{});
+}
+})();
