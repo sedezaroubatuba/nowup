@@ -44,7 +44,23 @@ def editor(request, admin):
         if key and not editing:
             raise HTTPException(404, 'Campanha não encontrada')
         query = 'SELECT id,name FROM products WHERE available=1'
-        products = conn.execute(query + ' AND professional_id=? ORDER BY name', (store,)).fetchall() if store is not None else []
+        if store is not None:
+            products = conn.execute(query + ' AND professional_id=? ORDER BY name', (store,)).fetchall()
+        else:
+            # Global campaigns may reference a real product from any eligible complete store.
+            products = []
+            eligible = set()
+            for row in conn.execute("SELECT id FROM professionals WHERE blocked=0 AND admission_status='approved' AND is_demo=0 AND is_premium=1 AND plan_active IN ('ambos','completo') AND offer_mode IN ('menu','catalog')"):
+                try:
+                    core._store(conn, row['id'], core._now())
+                except core.CampaignForbidden:
+                    continue
+                eligible.add(row['id'])
+            if eligible:
+                marks = ','.join('?' for _ in eligible)
+                products = conn.execute(
+                    f"SELECT pr.id, pr.name || ' — ' || p.display_name AS name FROM products pr JOIN professionals p ON p.id=pr.professional_id WHERE pr.available=1 AND p.id IN ({marks}) ORDER BY p.display_name,pr.name",
+                    tuple(sorted(eligible))).fetchall()
     return G['templates'].TemplateResponse('campaigns164.html', G['context'](
         request, campaigns=rows, editing=editing, products=products, campaign_path=base(admin),
         campaign_admin=admin, campaign_backgrounds=sorted(core.BACKGROUNDS),
