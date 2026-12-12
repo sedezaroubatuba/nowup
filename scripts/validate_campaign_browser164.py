@@ -86,6 +86,7 @@ def main():
                     form.locator('[name=status]').select_option('published')
                     form.locator('[name=photo]').set_input_files({'name':'test.png','mimeType':'image/png','buffer':img.getvalue()})
                     expect(form.locator('[data-photo-controls]')).to_be_visible()
+                    expect(page.locator('dialog.image-editor[open]')).to_have_count(0)
                     expect(form.locator('[data-remove-white]')).to_be_checked()
                     # A pixel within the original white border (not the canvas padding).
                     assert form.locator('[data-crop]').evaluate('(c) => c.getContext("2d").getImageData(20,400,1,1).data[3]')==0
@@ -105,6 +106,8 @@ def main():
                     form.locator('[name=ends_at]').fill('2099-01-01T12:30')
                     form.locator('[data-photo-confirm]').click()
                     expect(form.locator('[data-confirmed]')).to_have_value('1')
+                    expect(page.locator('dialog.image-editor[open]')).to_have_count(0)
+                    assert form.locator('[name=photo]').evaluate('(el)=>el.files[0].type')=='image/png'
                     form.locator('[data-play]').click()
                     expect(form.locator('.nu164-preview .nu-campaign')).to_have_attribute('data-running','true')
                     with page.expect_navigation() as nav:
