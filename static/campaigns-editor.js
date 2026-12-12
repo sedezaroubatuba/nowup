@@ -24,7 +24,7 @@ root.querySelector('[data-remove-white]')?.addEventListener('change',draw);
 root.addEventListener('input',sync);
 // Selecting a catalogue product fills the campaign title without locking it.
 const productSelect=root.querySelector('[name="product_id"]');
-productSelect?.addEventListener('change',()=>{if(!productSelect.value)return;const option=productSelect.selectedOptions[0];if(!option)return;fields.title.value=option.textContent.trim().slice(0,fields.title.maxLength>0?fields.title.maxLength:100);sync();});
+productSelect?.addEventListener('change',()=>{if(!productSelect.value)return;const option=productSelect.selectedOptions[0];if(!option)return;fields.title.value=(option.dataset.productName||option.textContent).trim().slice(0,fields.title.maxLength>0?fields.title.maxLength:100);sync();});
 fields.photo.addEventListener('change',()=>{const file=fields.photo.files[0];if(!file)return;const token=++generation;if(sourceUrl)URL.revokeObjectURL(sourceUrl);sourceUrl='';source=null;if(confirmed)confirmed.value='0';if(controls)controls.hidden=true;showUrl('');
 if(!['image/jpeg','image/png','image/webp'].includes(file.type)||file.size>5*1024*1024){reset();error.textContent='Escolha JPEG, PNG ou WebP de até 5 MB.';return;}
 error.textContent='';if(!controls){showUrl(URL.createObjectURL(file));return;}sourceUrl=URL.createObjectURL(file);const img=new Image();
