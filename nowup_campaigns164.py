@@ -100,7 +100,7 @@ def validate(data):
         raise InvalidCampaign("Configuração inválida") from None
     if background not in BACKGROUNDS or motion not in MOTIONS or status not in STATUSES or duration not in DURATIONS:
         raise InvalidCampaign("Configuração inválida")
-    if product_id is not None and product_id <= 0:
+    if product_id is not None and not 1 <= product_id <= 9007199254740991:
         raise InvalidCampaign("Produto inválido")
     price = cents(data.get("price"))
     old = cents(data.get("old"), optional=True)
