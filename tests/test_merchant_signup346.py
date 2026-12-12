@@ -14,7 +14,7 @@ def registration(env,monkeypatch):
     client=TestClient(m.app,headers={'Origin':'http://testserver'},follow_redirects=False)
     with m.db() as c:category=c.execute("SELECT id FROM categories WHERE slug!='outros-comercios' LIMIT 1").fetchone()[0]
     def payload(**kw):
-        return dict(name='Loja cadastro346',email='signup-'+secrets.token_hex(6)+'@example.com',phone='12999998888',password='password346',password_confirm='password346',accept_terms='1',business_type='store',plan='cardapio',offer_mode='catalog',city='Ubatuba',neighborhood='Centro',address='Rua cadastro 346',state='SP',**kw)
+        return dict(name='Loja cadastro346',email='signup-'+secrets.token_hex(6)+'@example.com',phone='12999998888',password='password346',password_confirm='password346',accept_terms='1',business_type='store',plan='cardapio',offer_mode='catalog',city='Ubatuba',neighborhood='Centro',address='Rua cadastro 346',state='SP',online_start528='09:00',online_end528='18:00',online_days528=['segunda','terca','quarta','quinta','sexta','sabado','domingo'],**kw)
     return m,client,payload,category
 
 
@@ -26,6 +26,18 @@ def files():
     return {key:('fake-document.jpg',out.getvalue(),'image/jpeg') for key in ('facade','company','identity','address_proof')}
 def corporate(data,category):
     return {**data,'plan':'ambos','doc_type':'CNPJ','document':'11222333000181','legal_name':'Empresa Teste','owner_name':'Responsável teste','owner_cpf':'52998224725','owner_role':'Titular','category_choice346':str(category)}
+
+def test_registration_requires_valid_business_hours(registration):
+    m,client,payload,_=registration
+    data=payload();data.pop('online_days528')
+    response=send(client,data)
+    assert response.status_code==303 and 'erro=horarios' in response.headers['location']
+    assert registered(m,data['email']) is None
+    data=payload();data['online_end528']=data['online_start528']
+    response=send(client,data)
+    assert response.status_code==303 and 'erro=horarios' in response.headers['location']
+    assert registered(m,data['email']) is None
+
 
 @pytest.mark.parametrize('offer',['menu','catalog'])
 def test_simple_registration_needs_no_documents_and_keeps_city(registration,offer):
