@@ -37,7 +37,7 @@
 <label>Fim (opcional)<input name="ends_at" value="{{e.ends_at or ''}}"></label>
 </div>
 <h2>Escolha o fundo</h2><div data-gallery class="nu164-gallery"></div>
-<label>Foto do produto<input type="file" name="photo" data-field="photo" accept="image/jpeg,image/png,image/webp" {% if not editing %}required{% endif %}></label>
+<label>Foto do produto<input type="file" name="photo" data-field="photo" data-simple-upload accept="image/jpeg,image/png,image/webp" {% if not editing %}required{% endif %}></label>
 <div data-photo-controls hidden>
 <label>Zoom <input type="range" data-zoom min="1" max="3" step=".05" value="1"></label>
 <label>Posição horizontal <input type="range" data-x min="-100" max="100" value="0"></label>
