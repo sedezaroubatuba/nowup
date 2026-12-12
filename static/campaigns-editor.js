@@ -14,6 +14,9 @@ function showUrl(url){if(objectUrl)URL.revokeObjectURL(objectUrl);objectUrl=url|
 function reset(){generation++;if(sourceUrl)URL.revokeObjectURL(sourceUrl);sourceUrl='';source=null;fields.photo.value='';if(confirmed)confirmed.value='0';if(controls)controls.hidden=true;showUrl('');}
 function draw(){if(!source||!canvas)return;const ctx=canvas.getContext('2d'),w=canvas.width,h=canvas.height;const zoom=Number(root.querySelector('[data-zoom]').value);const scale=Math.min(w/source.naturalWidth,h/source.naturalHeight)*zoom;const sw=source.naturalWidth*scale,sh=source.naturalHeight*scale;const x=(w-sw)/2+Number(root.querySelector('[data-x]').value)/100*Math.max(Math.abs(w-sw)/2,w*.2);const y=(h-sh)/2+Number(root.querySelector('[data-y]').value)/100*Math.max(Math.abs(h-sh)/2,h*.2);ctx.fillStyle='#fff';ctx.fillRect(0,0,w,h);ctx.drawImage(source,x,y,sw,sh);}
 root.addEventListener('input',sync);
+// Selecting a catalogue product fills the campaign title without locking it.
+const productSelect=root.querySelector('[name="product_id"]');
+productSelect?.addEventListener('change',()=>{if(!productSelect.value)return;const option=productSelect.selectedOptions[0];if(!option)return;fields.title.value=option.textContent.trim().slice(0,fields.title.maxLength>0?fields.title.maxLength:100);sync();});
 fields.photo.addEventListener('change',()=>{const file=fields.photo.files[0];if(!file)return;const token=++generation;if(sourceUrl)URL.revokeObjectURL(sourceUrl);sourceUrl='';source=null;if(confirmed)confirmed.value='0';if(controls)controls.hidden=true;showUrl('');
 if(!['image/jpeg','image/png','image/webp'].includes(file.type)||file.size>5*1024*1024){reset();error.textContent='Escolha JPEG, PNG ou WebP de até 5 MB.';return;}
 error.textContent='';if(!controls){showUrl(URL.createObjectURL(file));return;}sourceUrl=URL.createObjectURL(file);const img=new Image();
