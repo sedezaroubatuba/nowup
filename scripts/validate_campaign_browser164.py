@@ -100,10 +100,36 @@ def main():
                         expect(card.locator('a')).to_have_attribute('href','/p/campaign-browser164/menu?produto='+str(product)+'#produto-'+str(product))
                         client.locator('[data-campaign-pause]').click()
                         expect(card).to_have_attribute('data-running','false')
+                    # Check the actual marketplace, not just the global API.
+                    response=client.goto(base+'/?city=Ubatuba')
+                    assert response.status==200,(engine,response.status)
+                    global_feed=client.locator('[data-campaign-scope=global]')
+                    expect(global_feed).to_have_count(1)
+                    global_card=global_feed.locator('.nu-campaign')
+                    expect(global_card).to_contain_text('Oferta browser chromium')
+                    expect(global_card).not_to_contain_text('Oferta browser webkit')
+                    expect(global_card.locator('a')).to_have_attribute('href','/p/campaign-browser164/menu?produto='+str(product)+'#produto-'+str(product))
+                    expect(client.locator('link[rel=manifest]')).to_have_attribute('href', '/static/nowup.webmanifest?v=196')
+                    manifest=public.request.get(base+'/static/nowup.webmanifest').json()
+                    assert manifest['display']=='standalone',manifest
+                    if engine=='chromium':
+                        # Service worker must not prevent a fresh global feed after navigation.
+                        client.wait_for_function("async () => { const r = await navigator.serviceWorker.getRegistration(); return !!(r && r.active); }",timeout=20000)
+                        client.reload()
+                        expect(client.locator('[data-campaign-scope=global] .nu-campaign')).to_contain_text('Oferta browser chromium')
+                    if uid==owner:
+                        expect(page.locator('link[rel=manifest]')).to_have_attribute('href','/static/nowup-lojista.webmanifest?v=543')
+                        manifest=context.request.get(base+'/static/nowup-lojista.webmanifest').json()
+                        assert manifest['display']=='standalone' and manifest['id']=='/painel',manifest
+                        # Check global and store scopes again on navigation after both exist.
+                        response=client.goto(base+'/p/campaign-browser164/menu')
+                        assert response.status==200,response.status
+                        expect(client.locator('[data-campaign-slot] .nu-campaign')).to_contain_text('Oferta browser webkit')
+                        expect(client.locator('[data-campaign-slot] .nu-campaign')).not_to_contain_text('Oferta browser chromium')
                     public.close()
                     context.close()
                     browser.close()
-                    print(engine+' editor, crop, persistence and public scope OK',flush=True)
+                    print(engine+' editor, crop, persistence, marketplace, PWA manifest and public scope OK',flush=True)
         finally:
             server.should_exit=True
             thread.join(timeout=15)
