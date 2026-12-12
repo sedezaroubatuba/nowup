@@ -59,7 +59,7 @@ def editor(request, admin):
             if eligible:
                 marks = ','.join('?' for _ in eligible)
                 products = conn.execute(
-                    f"SELECT pr.id, pr.name || ' — ' || p.display_name AS name FROM products pr JOIN professionals p ON p.id=pr.professional_id WHERE pr.available=1 AND p.id IN ({marks}) ORDER BY p.display_name,pr.name",
+                    f"SELECT pr.id, pr.name AS product_name, pr.name || ' — ' || p.display_name AS name FROM products pr JOIN professionals p ON p.id=pr.professional_id WHERE pr.available=1 AND p.id IN ({marks}) ORDER BY p.display_name,pr.name",
                     tuple(sorted(eligible))).fetchall()
     return G['templates'].TemplateResponse('campaigns164.html', G['context'](
         request, campaigns=rows, editing=editing, products=products, campaign_path=base(admin),
@@ -75,7 +75,7 @@ def merchant_editor(request: Request):
     return editor(request, False)
 
 def save_worker(request, form, admin):
-    from nowup_hardening308 import retire_photos
+    from nowup_hardening308 import retire_photos, save_photo
     created = None
     old_photo = None
     try:
@@ -91,7 +91,7 @@ def save_worker(request, form, admin):
             if getattr(upload, 'filename', None):
                 if form.get('photo_confirmed') != '1':
                     raise core.InvalidCampaign('Confirme a prévia da foto antes de salvar')
-                created = G['save_image'](upload)
+                created = save_photo(upload, G['UPLOAD_DIR'], G.get('MAX_UPLOAD', 5*1024*1024), preserve_alpha=True)
             core.save(conn, uid, store, form, photo=created, key=key)
     except (core.CampaignForbidden, core.InvalidCampaign) as exc:
         if created:
