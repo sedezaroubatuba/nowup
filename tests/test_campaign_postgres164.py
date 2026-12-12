@@ -17,13 +17,13 @@ class PostgreSQLCampaignTests(unittest.TestCase):
         with connect(None) as c:
             c.executescript("""
             CREATE TABLE users(id INTEGER PRIMARY KEY, role TEXT, is_active INTEGER);
-            CREATE TABLE professionals(id INTEGER PRIMARY KEY,user_id INTEGER,blocked INTEGER,
+            CREATE TABLE professionals(id INTEGER PRIMARY KEY,user_id INTEGER,slug TEXT,blocked INTEGER,
             admission_status TEXT,is_demo INTEGER,plan_active TEXT,is_premium INTEGER,
             offer_mode TEXT,billing_due_date TEXT,plan_granted INTEGER);
             CREATE TABLE products(id INTEGER PRIMARY KEY,professional_id INTEGER,available INTEGER);
             """)
             c.execute("INSERT INTO users(id,role,is_active) VALUES(1,'admin',1),(2,'professional',1),(3,'professional',1)")
-            c.execute("INSERT INTO professionals VALUES(20,2,0,'approved',0,'ambos',1,'catalog','',0),(30,3,0,'approved',0,'cardapio',0,'menu','',0)")
+            c.execute("INSERT INTO professionals VALUES(20,2,'owner',0,'approved',0,'ambos',1,'catalog','',0),(30,3,'mini',0,'approved',0,'cardapio',0,'menu','',0)")
             c.execute("INSERT INTO products VALUES(200,20,1)")
             migrate(c)
             migrate(c)
@@ -37,6 +37,7 @@ class PostgreSQLCampaignTests(unittest.TestCase):
             with self.assertRaises(CampaignForbidden): save(c,3,30,data,photo='example.jpg',now=now)
         with connect(None) as c:
             self.assertEqual(public_list(c,20,now)[0]['price_cents'],990)
+            self.assertEqual(public_list(c,20,now)[0]['product_store_slug'],'owner')
             delete(c,key,2,20,now)
         with connect(None) as c:
             self.assertEqual(public_list(c,20,now),[])
