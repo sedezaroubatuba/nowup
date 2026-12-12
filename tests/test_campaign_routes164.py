@@ -89,6 +89,21 @@ class RouteTests(unittest.TestCase):
         self.assertEqual(self.client.post(self.path+'/'+key+'/excluir',headers=self.headers(2),follow_redirects=False).status_code,303)
         self.assertEqual(self.feed(),[])
         self.assertTrue((self.uploads/photo).is_file(),'duplicate still references the photo')
+    def test_transparent_png_preserved_after_upload(self):
+        stream=io.BytesIO()
+        image=Image.new('RGBA',(20,20),(255,255,255,0))
+        image.paste((0,0,255,255),(5,5,15,15))
+        image.save(stream,'PNG')
+        result=self.client.post(self.path+'/salvar',data=self.data,
+            files={'photo':('transparent.png',stream.getvalue(),'image/png')},
+            headers=self.headers(2),follow_redirects=False)
+        self.assertEqual(result.status_code,303)
+        photo=self.feed()[0]['photo']
+        self.assertTrue(photo.endswith('.png'))
+        with Image.open(self.uploads/photo) as saved:
+            self.assertEqual(saved.mode,'RGBA')
+            self.assertEqual(saved.getpixel((0,0))[3],0)
+            self.assertEqual(saved.getpixel((10,10)),(0,0,255,255))
     def test_csrf_plan_crop_product(self):
         for uid in (1,4,5):
             self.assertEqual(self.save(uid).status_code,403)

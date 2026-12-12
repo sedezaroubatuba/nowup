@@ -52,7 +52,10 @@ def main():
                     c.execute('INSERT INTO sessions(token,user_id,expires_at,absolute_expires_at238) VALUES(?,?,?,?)',(token,uid,expiry,expiry))
                     tokens[uid]=token
             img=io.BytesIO()
-            Image.new('RGB',(160,100),'blue').save(img,'PNG')
+            test_image=Image.new('RGB',(160,100),'white')
+            test_image.paste((0,0,255),(30,20,130,80))
+            test_image.paste((255,255,255),(70,40,90,60))
+            test_image.save(img,'PNG')
             with sync_playwright() as playwright:
                 for engine,viewport,uid,cookie,editor,feed in [
                     ('chromium',{'width':1280,'height':800},admin,'nowup_session','/admin/campanhas-animadas','/api/campanhas-animadas'),
@@ -72,6 +75,10 @@ def main():
                     form.locator('[data-gallery] button').nth(13).click()
                     form.locator('[name=motion]').select_option('rise')
                     form.locator('[name=product_id]').select_option(str(product))
+                    expect(form.locator('[name=title]')).to_have_value('Browser product')
+                    expect(form.locator('.nu164-preview .nu-campaign__title')).to_have_text('Browser product')
+                    form.locator('[name=title]').fill('Oferta browser '+engine)
+                    expect(form.locator('.nu164-preview .nu-campaign__title')).to_have_text('Oferta browser '+engine)
                     form.locator('[name=status]').select_option('published')
                     form.locator('[name=photo]').set_input_files({'name':'test.png','mimeType':'image/png','buffer':img.getvalue()})
                     expect(form.locator('[data-photo-controls]')).to_be_visible()
@@ -80,8 +87,12 @@ def main():
                     form.locator('[name=photo]').set_input_files({'name':'test.png','mimeType':'image/png','buffer':img.getvalue()})
                     expect(form.locator('[data-photo-controls]')).to_be_visible()
                     form.locator('[data-zoom]').fill('1.5')
+                    form.locator('[data-remove-white]').check()
                     form.locator('[data-photo-confirm]').click()
                     expect(form.locator('[data-confirmed]')).to_have_value('1')
+                    assert form.locator('[name=photo]').evaluate('(el) => el.files[0].type')=='image/png'
+                    assert form.locator('[data-crop]').evaluate("c=>c.getContext('2d').getImageData(0,0,1,1).data[3]")==0
+                    assert form.locator('[data-crop]').evaluate("c=>Array.from(c.getContext('2d').getImageData(400,400,1,1).data)")==[255,255,255,255]
                     form.locator('[data-play]').click()
                     expect(form.locator('.nu164-preview .nu-campaign')).to_have_attribute('data-running','true')
                     with page.expect_navigation() as nav:
@@ -91,6 +102,11 @@ def main():
                     public=browser.new_context(viewport=viewport)
                     items=public.request.get(base+feed).json()['items']
                     assert len(items)==1 and items[0]['price_cents']==990 and items[0]['product_store_slug']=='campaign-browser164',items
+                    saved=public.request.get(base+'/uploads/'+items[0]['photo'])
+                    assert saved.status==200
+                    with Image.open(io.BytesIO(saved.body())) as actual:
+                        assert actual.mode=='RGBA' and actual.getpixel((0,0))[3]==0
+                        assert actual.getpixel((400,400))==(255,255,255,255)
                     client=public.new_page()
                     if uid==owner:
                         response=client.goto(base+'/p/campaign-browser164/menu')
