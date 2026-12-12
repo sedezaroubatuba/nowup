@@ -15,6 +15,8 @@ def checkout(tmp_path,monkeypatch):
     monkeypatch.setattr(admin_customization,'DB_PATH',m.DB_PATH);monkeypatch.setattr(email_verification,'DB_PATH',m.DB_PATH)
     monkeypatch.setattr(cms,'DB_PATH',m.DB_PATH);monkeypatch.setattr(cms,'UPLOAD_DIR',uploads)
     m.init_db();m.nowup_push75.initialize();m.nowup_alerts112.initialize()
+    # The app is already imported; initialize the home banner schema in the patched DB.
+    m.nowup_home210.configure(vars(m))
     with m.db() as c:
         stamp=datetime.now(timezone.utc).isoformat()
         current=datetime.now(m.SAO_PAULO_TZ)
