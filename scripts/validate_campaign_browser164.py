@@ -126,6 +126,17 @@ def main():
                         assert response.status==200,response.status
                         expect(client.locator('[data-campaign-slot] .nu-campaign')).to_contain_text('Oferta browser webkit')
                         expect(client.locator('[data-campaign-slot] .nu-campaign')).not_to_contain_text('Oferta browser chromium')
+                        # A merchant pausing or resuming a promotion must affect an
+                        # already-open storefront without a full page reload.
+                        with app.db() as c:
+                            c.execute("UPDATE animated_campaigns164 SET status='paused' WHERE store_id=?", (store,))
+                        store_feed=client.locator('[data-campaign-scope=store]')
+                        client.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
+                        expect(store_feed).to_be_hidden()
+                        with app.db() as c:
+                            c.execute("UPDATE animated_campaigns164 SET status='published' WHERE store_id=?", (store,))
+                        # The periodic refresh also works without visibility events.
+                        expect(store_feed.locator('.nu-campaign')).to_contain_text('Oferta browser webkit',timeout=35000)
                     public.close()
                     context.close()
                     browser.close()
