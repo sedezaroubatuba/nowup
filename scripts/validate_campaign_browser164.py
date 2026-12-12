@@ -17,6 +17,32 @@ from PIL import Image
 from playwright.sync_api import sync_playwright, expect
 import uvicorn
 
+def observe_restarts(container):
+    # Delegate to the stable container: the public rotator may replace its card.
+    container.evaluate("""el => {
+        window.campaignStarts = [];
+        if (!el.dataset.testAnimationListener) {
+            el.dataset.testAnimationListener = '1';
+            el.addEventListener('animationstart', e => {
+                if (e.target.matches('.nu-campaign__image'))
+                    window.campaignStarts.push(performance.now());
+            });
+        }
+    }""")
+
+def assert_cycle(page, seconds):
+    page.wait_for_function("window.campaignStarts.length >= 2", timeout=(seconds+5)*1000)
+    elapsed=page.evaluate("window.campaignStarts[1]-window.campaignStarts[0]")
+    assert seconds*1000-250 <= elapsed <= seconds*1000+2000, (seconds,elapsed)
+
+def assert_paused(page, card, seconds):
+    expect(card).to_have_attribute('data-running','false')
+    # Reset the observation after pause; there must be no new animation start.
+    page.evaluate("window.campaignStarts = []")
+    page.wait_for_timeout(seconds*1000+250)
+    assert page.evaluate("window.campaignStarts.length")==0
+    expect(card).to_have_attribute('data-running','false')
+
 def main():
     with tempfile.TemporaryDirectory(prefix='nowup-campaign-browser-') as directory:
         os.environ.update(NOWUP_DB_ENGINE='sqlite', NOWUP_DB=str(Path(directory)/'db.sqlite'),
@@ -108,9 +134,20 @@ def main():
                     expect(form.locator('[data-confirmed]')).to_have_value('1')
                     expect(page.locator('dialog.image-editor[open]')).to_have_count(0)
                     assert form.locator('[name=photo]').evaluate('(el)=>el.files[0].type')=='image/png'
+                    preview=form.locator('.nu164-preview')
+                    preview_card=preview.locator('.nu-campaign')
+                    # Verify all selectable delays on desktop and the shortest on WebKit.
+                    for seconds in ((3,5,8,10) if engine=='chromium' else (3,)):
+                        form.locator('[name=duration]').select_option(str(seconds))
+                        observe_restarts(preview)
+                        form.locator('[data-play]').click()
+                        expect(preview_card).to_have_attribute('data-running','true')
+                        assert_cycle(page,seconds)
+                        form.locator('[data-play]').click()
+                        expect(form.locator('[data-play]')).to_have_attribute('aria-pressed','false')
+                        if seconds==3:
+                            assert_paused(page,preview_card,seconds)
                     form.locator('[name=duration]').select_option('3')
-                    form.locator('[data-play]').click()
-                    expect(form.locator('.nu164-preview .nu-campaign')).to_have_attribute('data-running','true')
                     with page.expect_navigation() as nav:
                         form.locator('button[type=submit]').click()
                     assert nav.value.status==200,(engine,nav.value.status)
@@ -138,13 +175,15 @@ def main():
                         card=client.locator('[data-campaign-slot] .nu-campaign')
                         expect(card).to_contain_text('Oferta browser '+engine)
                         expect(card.locator('a')).to_have_attribute('href','/p/campaign-browser164/menu?produto='+str(product)+'#produto-'+str(product))
-                        # A single campaign must restart at the configured duration.
-                        card.evaluate("(el) => { window.campaignRepeats = 0; el.addEventListener('animationstart', e => { if(e.target.matches('.nu-campaign__image')) window.campaignRepeats++; }); }")
-                        client.wait_for_function("window.campaignRepeats >= 1",timeout=7000)
-                        client.locator('[data-campaign-pause]').click()
-                        expect(card).to_have_attribute('data-running','false')
-                        client.wait_for_timeout(3200)
-                        expect(card).to_have_attribute('data-running','false')
+                        store_feed=client.locator('[data-campaign-feed="campaign-browser164"]')
+                        # Pause first, then observe two actual animation starts after resume.
+                        pause=store_feed.locator('[data-campaign-pause]')
+                        pause.click()
+                        observe_restarts(store_feed)
+                        pause.click()
+                        assert_cycle(client,3)
+                        pause.click()
+                        assert_paused(client,card,3)
                     # Check the actual marketplace, not just the global API.
                     response=client.goto(base+'/?city=Ubatuba')
                     assert response.status==200,(engine,response.status)
@@ -154,6 +193,14 @@ def main():
                     expect(global_card).to_contain_text('Oferta browser chromium')
                     expect(global_card).not_to_contain_text('Oferta browser webkit')
                     expect(global_card.locator('a')).to_have_attribute('href','/p/campaign-browser164/menu?produto='+str(product)+'#produto-'+str(product))
+                    if engine=='chromium':
+                        pause=global_feed.locator('[data-campaign-pause]')
+                        pause.click()
+                        observe_restarts(global_feed)
+                        pause.click()
+                        assert_cycle(client,3)
+                        pause.click()
+                        assert_paused(client,global_card,3)
                     expect(client.locator('link[rel=manifest]')).to_have_attribute('href', '/static/nowup.webmanifest?v=196')
                     manifest=public.request.get(base+'/static/nowup.webmanifest').json()
                     assert manifest['display']=='standalone',manifest
