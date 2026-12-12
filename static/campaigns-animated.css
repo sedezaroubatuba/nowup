@@ -1,0 +1,42 @@
+/* Reusable campaign presentation; scoped to NowUp campaign cards. */
+.nu-campaign{position:relative;isolation:isolate;overflow:hidden;border-radius:18px;display:grid;grid-template-columns:45% 55%;align-items:center;min-height:240px;aspect-ratio:16/9;color:white;background:var(--campaign-bg,#421187);padding:16px;box-sizing:border-box;font-family:system-ui,sans-serif}
+.nu-campaign[data-bg="01"]{--campaign-bg:repeating-conic-gradient(from 15deg at 20% 50%,#d80022 0deg 12deg,#9b0018 12deg 24deg)}
+.nu-campaign[data-bg="02"]{--campaign-bg:radial-gradient(ellipse at 10% 95%,#e538f8,transparent 55%),linear-gradient(135deg,#22003f,#7224bb)}
+.nu-campaign[data-bg="03"]{--campaign-bg:linear-gradient(135deg,#001846 15%,#0866d7 45%,#26e6ff 47%,#032451 49%,#001b55)}
+.nu-campaign[data-bg="04"]{--campaign-bg:repeating-conic-gradient(at 25% 65%,#e76900 0deg 12deg,#ffc400 12deg 24deg)}
+.nu-campaign[data-bg="05"]{--campaign-bg:radial-gradient(circle at 90% 10%,#c79325,transparent 34%),linear-gradient(145deg,#101014,#373026)}
+.nu-campaign[data-bg="06"]{--campaign-bg:radial-gradient(ellipse at 0% 100%,#66d81e,transparent 55%),linear-gradient(145deg,#03461e,#008b45)}
+.nu-campaign[data-bg="07"]{--campaign-bg:linear-gradient(150deg,#00358b,#0cb6e0 70%,#d5faff)}
+.nu-campaign[data-bg="08"]{--campaign-bg:radial-gradient(circle,#ffe95c,#f49700)}
+.nu-campaign[data-bg="09"]{--campaign-bg:radial-gradient(ellipse,#8820a4,#130022 75%)}
+.nu-campaign[data-bg="10"]{--campaign-bg:linear-gradient(120deg,#220000 25%,#f33422 27%,#570000 29%,#170003 70%,#b00 72%,#290007 74%)}
+.nu-campaign[data-bg="11"]{--campaign-bg:radial-gradient(ellipse at 100% 100%,#46a7ff,#1040b3 42%,#08123d 75%)}
+.nu-campaign[data-bg="12"]{--campaign-bg:repeating-linear-gradient(0deg,#382011 0px,#8c4a25 13px,#573017 15px,#29170c 18px)}
+.nu-campaign[data-bg="13"]{--campaign-bg:radial-gradient(ellipse at center,#8d1598,#1c0926),repeating-linear-gradient(0deg,transparent 0 12px,#fff2 12px 13px)}
+.nu-campaign[data-bg="14"]{--campaign-bg:linear-gradient(170deg,#ff8b26,#f9c36d 49%,#058f9b 50%,#063b62)}
+.nu-campaign[data-bg="15"]{--campaign-bg:repeating-linear-gradient(42deg,#a7f4ff33 0 2px,transparent 2px 26px),linear-gradient(145deg,#003d91,#02a8e1)}
+.nu-campaign[data-bg="16"]{--campaign-bg:radial-gradient(ellipse at 0% 10%,#70b51b,transparent 45%),radial-gradient(ellipse at 100% 95%,#429300,transparent 45%),#12451b}
+.nu-campaign[data-bg="17"]{--campaign-bg:radial-gradient(circle at 80% 30%,#fff094,#ffb900 45%,#ec8300)}
+.nu-campaign[data-bg="18"]{--campaign-bg:linear-gradient(45deg,transparent 45%,#d9ac3f 46% 53%,transparent 54%),linear-gradient(135deg,#6f000e,#d82032)}
+.nu-campaign[data-bg="19"]{--campaign-bg:radial-gradient(ellipse at 50% 95%,#f145df,#5322a7 40%,#100b27 80%)}
+.nu-campaign[data-bg="20"]{--campaign-bg:radial-gradient(ellipse at 90% 0%,#b78622,transparent 35%),linear-gradient(135deg,#111,#372408)}
+.nu-campaign__image{width:100%;height:100%;max-height:250px;object-fit:contain;filter:drop-shadow(0 8px 10px #0005)}
+.nu-campaign__copy{position:relative;z-index:1;text-shadow:0 2px 5px #0009;min-width:0;overflow-wrap:anywhere}
+.nu-campaign__label{font-size:.75rem;font-weight:850;letter-spacing:.08em}
+.nu-campaign__title{font-size:clamp(18px,4vw,32px);line-height:1.08;margin:8px 0}
+.nu-campaign__old{display:block;font-size:14px;text-decoration:line-through}
+.nu-campaign__price{display:inline-block;background:#ffdb25;color:#330e05;text-shadow:none;font-size:clamp(22px,5vw,38px);font-weight:900;border-radius:12px;padding:5px 9px;margin-top:6px;max-width:100%}
+.nu-campaign[data-running="true"] .nu-campaign__copy{animation:nu-copy .65s .3s both}
+.nu-campaign[data-running="true"] .nu-campaign__price{animation:nu-zoom .5s .85s both}
+.nu-campaign[data-running="true"][data-motion="slide"] .nu-campaign__image{animation:nu-slide .75s both}
+.nu-campaign[data-running="true"][data-motion="zoom"] .nu-campaign__image{animation:nu-zoom .75s both}
+.nu-campaign[data-running="true"][data-motion="rotate"] .nu-campaign__image{animation:nu-rotate .8s both}
+.nu-campaign[data-running="true"][data-motion="light"] .nu-campaign__image{animation:nu-light .85s both}
+.nu-campaign[data-running="true"][data-motion="rise"] .nu-campaign__image{animation:nu-rise .75s both}
+@keyframes nu-slide{from{transform:translateX(-110%);opacity:0}to{transform:none;opacity:1}}
+@keyframes nu-zoom{0%{transform:scale(.35);opacity:0}80%{transform:scale(1.04);opacity:1}100%{transform:none}}
+@keyframes nu-rotate{from{transform:perspective(500px) rotateY(-85deg);opacity:0}to{transform:none;opacity:1}}
+@keyframes nu-light{from{opacity:0;filter:brightness(1.65) drop-shadow(0 0 14px #fff8)}to{opacity:1}}
+@keyframes nu-rise{from{transform:translateY(100%);opacity:0}to{transform:none;opacity:1}}
+@keyframes nu-copy{from{transform:translateX(18px);opacity:0}to{transform:none;opacity:1}}
+@media(prefers-reduced-motion:reduce){.nu-campaign *{animation:none!important;transition:none!important}}
