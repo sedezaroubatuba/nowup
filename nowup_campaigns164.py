@@ -148,7 +148,7 @@ def _product(conn, product_id, store_id, now):
     row = conn.execute("SELECT professional_id FROM products WHERE id=? AND available=1", (product_id,)).fetchone()
     if not row or (store_id is not None and row["professional_id"] != store_id):
         raise CampaignForbidden("Produto indisponível para esta campanha")
-    _store(conn, row["professional_id"], now)
+    return _store(conn, row["professional_id"], now)
 
 def _scope(store_id):
     return ("store_id IS NULL", ()) if store_id is None else ("store_id=?", (store_id,))
@@ -225,10 +225,12 @@ def public_list(conn, store_id=None, now=None):
     result = []
     for row in rows:
         try:
-            _product(conn, row["product_id"], store_id, now)
+            product_store = _product(conn, row["product_id"], store_id, now)
         except CampaignForbidden:
             continue
         # Never return owner information or private campaign metadata.
-        result.append({name: row[name] for name in ("campaign_key","product_id","title","label",
-            "photo","price_cents","old_cents","background","motion","duration")})
+        item = {name: row[name] for name in ("campaign_key","product_id","title","label",
+            "photo","price_cents","old_cents","background","motion","duration")}
+        item["product_store_slug"] = product_store["slug"] if product_store else None
+        result.append(item)
     return result
