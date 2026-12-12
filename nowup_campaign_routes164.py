@@ -1,0 +1,139 @@
+"""Authenticated HTTP adapter for animated campaigns. No existing checkout writes."""
+from contextlib import closing
+from fastapi import APIRouter, HTTPException, Request
+from fastapi.responses import JSONResponse, RedirectResponse
+from starlette.concurrency import run_in_threadpool
+import nowup_campaigns164 as core
+
+router = APIRouter()
+G = {}
+
+def configure(g):
+    G.update(g)
+
+def initialize():
+    with closing(G['db']()) as conn, conn:
+        core.migrate(conn)
+
+def scope(request, conn, admin):
+    user = G['require_user'](request, 'admin' if admin else 'professional')
+    store = None
+    if not admin:
+        row = conn.execute('SELECT id FROM professionals WHERE user_id=?', (user['id'],)).fetchone()
+        if not row:
+            raise HTTPException(404, 'Loja não encontrada')
+        store = row['id']
+    try:
+        core.authorize(conn, user['id'], store)
+    except core.CampaignForbidden as exc:
+        raise HTTPException(403, str(exc)) from exc
+    return user['id'], store
+
+def base(admin):
+    return '/admin/campanhas-animadas' if admin else '/painel/campanhas-animadas'
+
+def error(exc):
+    return HTTPException(403 if isinstance(exc, core.CampaignForbidden) else 400, str(exc))
+
+def editor(request, admin):
+    with closing(G['db']()) as conn:
+        uid, store = scope(request, conn, admin)
+        rows = [dict(row) for row in core.list_owned(conn, uid, store)]
+        key = request.query_params.get('editar', '')
+        editing = next((row for row in rows if row['campaign_key'] == key), None)
+        if key and not editing:
+            raise HTTPException(404, 'Campanha não encontrada')
+        query = 'SELECT id,name FROM products WHERE available=1'
+        products = conn.execute(query + ' AND professional_id=? ORDER BY name', (store,)).fetchall() if store is not None else []
+    return G['templates'].TemplateResponse('campaigns164.html', G['context'](
+        request, campaigns=rows, editing=editing, products=products, campaign_path=base(admin),
+        campaign_admin=admin, campaign_backgrounds=sorted(core.BACKGROUNDS),
+        campaign_motions=sorted(core.MOTIONS), campaign_durations=sorted(core.DURATIONS)))
+
+@router.get('/admin/campanhas-animadas')
+def admin_editor(request: Request):
+    return editor(request, True)
+
+@router.get('/painel/campanhas-animadas')
+def merchant_editor(request: Request):
+    return editor(request, False)
+
+def save_worker(request, form, admin):
+    from nowup_hardening308 import retire_photos
+    created = None
+    old_photo = None
+    try:
+        with closing(G['db']()) as conn, conn:
+            uid, store = scope(request, conn, admin)
+            key = str(form.get('key', '')) or None
+            if key:
+                old = core._owned(conn, key, uid, store, core._now())
+                old_photo = old['photo']
+            values = core.validate(form)
+            core._product(conn, values['product_id'], store, core._now())
+            upload = form.get('photo')
+            if getattr(upload, 'filename', None):
+                if form.get('photo_confirmed') != '1':
+                    raise core.InvalidCampaign('Confirme a prévia da foto antes de salvar')
+                created = G['save_image'](upload)
+            core.save(conn, uid, store, form, photo=created, key=key)
+    except (core.CampaignForbidden, core.InvalidCampaign) as exc:
+        if created:
+            retire_photos(G['db'], G['UPLOAD_DIR'], [created])
+        raise error(exc) from exc
+    except Exception:
+        if created:
+            retire_photos(G['db'], G['UPLOAD_DIR'], [created])
+        raise
+    if created and old_photo:
+        retire_photos(G['db'], G['UPLOAD_DIR'], [old_photo])
+    return RedirectResponse(base(admin), 303)
+
+@router.post('/admin/campanhas-animadas/salvar')
+async def admin_save(request: Request):
+    return await run_in_threadpool(save_worker, request, await request.form(), True)
+
+@router.post('/painel/campanhas-animadas/salvar')
+async def merchant_save(request: Request):
+    return await run_in_threadpool(save_worker, request, await request.form(), False)
+
+def action(request, key, operation, admin):
+    from nowup_hardening308 import retire_photos
+    photo = None
+    try:
+        with closing(G['db']()) as conn, conn:
+            uid, store = scope(request, conn, admin)
+            if operation == 'duplicar':
+                core.duplicate(conn, key, uid, store)
+            elif operation == 'excluir':
+                photo = core._owned(conn, key, uid, store, core._now())['photo']
+                core.delete(conn, key, uid, store)
+            else:
+                raise HTTPException(404, 'Ação inválida')
+    except (core.CampaignForbidden, core.InvalidCampaign) as exc:
+        raise error(exc) from exc
+    if photo:
+        retire_photos(G['db'], G['UPLOAD_DIR'], [photo])
+    return RedirectResponse(base(admin), 303)
+
+@router.post('/admin/campanhas-animadas/{key}/{operation}')
+def admin_action(request: Request, key: str, operation: str):
+    return action(request, key, operation, True)
+
+@router.post('/painel/campanhas-animadas/{key}/{operation}')
+def merchant_action(request: Request, key: str, operation: str):
+    return action(request, key, operation, False)
+
+def public_response(items):
+    return JSONResponse({'items': items}, headers={'Cache-Control': 'no-store'})
+
+@router.get('/api/campanhas-animadas')
+def public_global():
+    with closing(G['db']()) as conn:
+        return public_response(core.public_list(conn))
+
+@router.get('/api/loja/{slug}/campanhas-animadas')
+def public_store(slug: str):
+    with closing(G['db']()) as conn:
+        row = conn.execute('SELECT id FROM professionals WHERE slug=?', (slug,)).fetchone()
+        return public_response(core.public_list(conn, row['id']) if row else [])
