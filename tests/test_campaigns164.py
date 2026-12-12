@@ -36,7 +36,8 @@ class CampaignTests(unittest.TestCase):
             with self.subTest(raw=raw),self.assertRaises(c.InvalidCampaign):
                 c.cents(raw)
         for change in (dict(old="10"),dict(background="21"),dict(motion="bad"),dict(duration="4"),
-                       dict(starts_at="2026-12-20",ends_at="2026-12-19")):
+                       dict(starts_at="2026-12-20",ends_at="2026-12-19"),dict(product_id="9223372036854775808"),
+                       dict(product_id="9007199254740992"),dict(product_id="-1")):
             with self.subTest(change=change),self.assertRaises(c.InvalidCampaign):
                 self.save(**change)
     def test_scope(self):
