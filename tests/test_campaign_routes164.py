@@ -76,6 +76,7 @@ class RouteTests(unittest.TestCase):
         items=self.feed()
         self.assertEqual(len(items),1)
         self.assertEqual(items[0]['price_cents'],990)
+        self.assertEqual(items[0]['product_store_slug'],'owner')
         key=items[0]['campaign_key']
         photo=items[0]['photo']
         self.assertTrue((self.uploads/photo).is_file())
