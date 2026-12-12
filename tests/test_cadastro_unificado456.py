@@ -74,7 +74,11 @@ def test_unified_editor_form_and_preserved_legacy_controls(env):
     assert f'data-barcode456="123456"' in html
     row=client.get("/painel/todos-produtos")
     assert row.status_code==200
-    assert "all-products455.js?v=456" in row.text
+    # V461 deliberately bumped the asset to include functional batch search.
+    assert "/static/all-products455.js?v=461" in row.text
+    script = client.get("/static/all-products455.js?v=461")
+    assert script.status_code == 200
+    assert ".nu455-root" in script.text and "nu455-product-names" in script.text
 
 
 def test_sales_history_cost_estimate_separate(env):
