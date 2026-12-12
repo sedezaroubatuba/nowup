@@ -54,7 +54,12 @@ def main():
             img=io.BytesIO()
             sample=Image.new('RGB',(160,100),'white')
             sample.paste('blue',(30,20,130,80))
+            sample.paste('white',(75,45,85,55))
             sample.save(img,'PNG')
+            transparent=io.BytesIO()
+            original=Image.new('RGBA',(160,100),(0,0,0,0))
+            original.paste((255,255,255,255),(30,20,130,80))
+            original.save(transparent,'PNG')
             with sync_playwright() as playwright:
                 for engine,viewport,uid,cookie,editor,feed in [
                     ('chromium',{'width':1280,'height':800},admin,'nowup_session','/admin/campanhas-animadas','/api/campanhas-animadas'),
@@ -81,12 +86,23 @@ def main():
                     form.locator('[name=status]').select_option('published')
                     form.locator('[name=photo]').set_input_files({'name':'test.png','mimeType':'image/png','buffer':img.getvalue()})
                     expect(form.locator('[data-photo-controls]')).to_be_visible()
+                    expect(form.locator('[data-remove-white]')).to_be_checked()
+                    # A pixel within the original white border (not the canvas padding).
+                    assert form.locator('[data-crop]').evaluate('(c) => c.getContext("2d").getImageData(20,400,1,1).data[3]')==0
+                    form.locator('[data-remove-white]').uncheck()
+                    assert form.locator('[data-crop]').evaluate('(c) => c.getContext("2d").getImageData(20,400,1,1).data[3]')==255
+                    form.locator('[name=photo]').set_input_files({'name':'transparent.png','mimeType':'image/png','buffer':transparent.getvalue()})
+                    expect(form.locator('[data-remove-white]')).not_to_be_checked()
+                    assert form.locator('[data-crop]').evaluate('(c) => c.getContext("2d").getImageData(400,400,1,1).data[3]')==255
                     form.locator('[data-photo-cancel]').click()
                     expect(form.locator('[data-photo-controls]')).to_be_hidden()
                     form.locator('[name=photo]').set_input_files({'name':'test.png','mimeType':'image/png','buffer':img.getvalue()})
                     expect(form.locator('[data-photo-controls]')).to_be_visible()
                     assert form.locator('[data-crop]').evaluate('(c) => c.getContext("2d").getImageData(0,0,1,1).data[3]') == 0
                     form.locator('[data-zoom]').fill('1.5')
+                    form.locator('[data-x]').fill('10')
+                    form.locator('[name=starts_at]').fill('2020-01-01T12:30')
+                    form.locator('[name=ends_at]').fill('2099-01-01T12:30')
                     form.locator('[data-photo-confirm]').click()
                     expect(form.locator('[data-confirmed]')).to_have_value('1')
                     form.locator('[data-play]').click()
@@ -101,6 +117,16 @@ def main():
                     assert items[0]['photo'].endswith('.png'),items
                     with Image.open(Path(directory)/'uploads'/items[0]['photo']) as saved:
                         assert saved.mode=='RGBA' and saved.getpixel((0,0))[3]==0
+                        # At zoom 1.5 the horizontal offset is 20 px; interior white survives.
+                        assert saved.getpixel((420,400))==(255,255,255,255)
+                    with app.db() as c:
+                        row=c.execute('SELECT starts_at,ends_at FROM animated_campaigns164 WHERE campaign_key=?',(items[0]['campaign_key'],)).fetchone()
+                        assert row['starts_at']=='2020-01-01T15:30:00+00:00' and row['ends_at']=='2099-01-01T15:30:00+00:00'
+                    page.goto(base+editor+'?editar='+items[0]['campaign_key'])
+                    expect(page.locator('[name=starts_at]')).to_have_value('2020-01-01T12:30')
+                    expect(page.locator('[name=ends_at]')).to_have_value('2099-01-01T12:30')
+                    expect(page.locator('[name=title]')).to_have_value('Oferta browser '+engine)
+                    expect(page.locator('[name=price]')).to_have_value('9.90')
                     client=public.new_page()
                     if uid==owner:
                         response=client.goto(base+'/p/campaign-browser164/menu')
