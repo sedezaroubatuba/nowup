@@ -95,6 +95,7 @@ class RouteTests(unittest.TestCase):
         self.assertEqual(self.save(headers={'x-test-identity':'2','origin':'https://evil.invalid','sec-fetch-site':'cross-site'}).status_code,403)
         self.assertEqual(self.save(data=dict(self.data,photo_confirmed='0')).status_code,400)
         self.assertEqual(self.save(data=dict(self.data,product_id='300')).status_code,403)
+        self.assertEqual(self.save(data=dict(self.data,product_id='9223372036854775808')).status_code,400)
         self.assertEqual(list(self.uploads.iterdir()),[])
         self.assertEqual(self.save(2,path='/admin/campanhas-animadas').status_code,403)
         self.assertEqual(self.save(1,path='/admin/campanhas-animadas').status_code,303)
