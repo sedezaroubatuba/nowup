@@ -108,6 +108,7 @@ def main():
                     expect(form.locator('[data-confirmed]')).to_have_value('1')
                     expect(page.locator('dialog.image-editor[open]')).to_have_count(0)
                     assert form.locator('[name=photo]').evaluate('(el)=>el.files[0].type')=='image/png'
+                    form.locator('[name=duration]').select_option('3')
                     form.locator('[data-play]').click()
                     expect(form.locator('.nu164-preview .nu-campaign')).to_have_attribute('data-running','true')
                     with page.expect_navigation() as nav:
@@ -137,7 +138,12 @@ def main():
                         card=client.locator('[data-campaign-slot] .nu-campaign')
                         expect(card).to_contain_text('Oferta browser '+engine)
                         expect(card.locator('a')).to_have_attribute('href','/p/campaign-browser164/menu?produto='+str(product)+'#produto-'+str(product))
+                        # A single campaign must restart at the configured duration.
+                        card.evaluate("(el) => { window.campaignRepeats = 0; el.addEventListener('animationstart', e => { if(e.target.matches('.nu-campaign__image')) window.campaignRepeats++; }); }")
+                        client.wait_for_function("window.campaignRepeats >= 1",timeout=7000)
                         client.locator('[data-campaign-pause]').click()
+                        expect(card).to_have_attribute('data-running','false')
+                        client.wait_for_timeout(3200)
                         expect(card).to_have_attribute('data-running','false')
                     # Check the actual marketplace, not just the global API.
                     response=client.goto(base+'/?city=Ubatuba')
