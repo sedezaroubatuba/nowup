@@ -40,3 +40,9 @@
 @keyframes nu-rise{from{transform:translateY(100%);opacity:0}to{transform:none;opacity:1}}
 @keyframes nu-copy{from{transform:translateX(18px);opacity:0}to{transform:none;opacity:1}}
 @media(prefers-reduced-motion:reduce){.nu-campaign *{animation:none!important;transition:none!important}}
+
+.nu164-feed{max-width:640px;margin:16px auto;padding:0 12px;box-sizing:border-box}
+.nu164-feed[hidden],.nu164-feed [hidden],.nu164-editor [hidden]{display:none!important}
+.nu164-feed-controls{display:flex;justify-content:center;gap:10px;margin-top:8px}
+.nu164-feed-controls button{font:inherit;border:1px solid #d1d5db;background:#fff;color:#273247;border-radius:8px;padding:8px 14px;cursor:pointer}
+@media(max-width:420px){.nu-campaign{min-height:172px;padding:10px}.nu-campaign__price{font-size:clamp(18px,5vw,28px);padding:4px 6px}.nu-campaign__title{font-size:clamp(16px,4vw,24px)}}
