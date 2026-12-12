@@ -54,12 +54,12 @@
 <div class="nu164-preview"><article class="nu-campaign" data-bg="{{e.background or '01'}}" data-motion="{{e.motion or 'slide'}}" data-running="false">
 <img class="nu-campaign__image" {% if e.photo %}src="/uploads/{{e.photo}}"{% else %}hidden{% endif %} alt="">
 <div class="nu-campaign__copy"><span class="nu-campaign__label">OFERTA</span><h2 class="nu-campaign__title">Nome do produto</h2><del class="nu-campaign__old"></del><strong class="nu-campaign__price">R$ 0,00</strong></div></article></div>
-<button type="button" data-play class="btn soft">Reproduzir prévia</button><button class="btn primary" type="submit">Salvar campanha</button>
+<button type="button" data-play aria-pressed="false" class="btn soft">Reproduzir prévia</button><button class="btn primary" type="submit">Salvar campanha</button>
 </form>
 <h2>Campanhas cadastradas</h2><div class="nu164-list">{% for c in campaigns %}<div class="nu164-row"><strong>{{c.title}}</strong> · {{ {'draft':'Rascunho','published':'Publicada','paused':'Pausada'}[c.status] }}<br>
 <a href="{{campaign_path}}?editar={{c.campaign_key}}">Editar</a>
 <form method="post" action="{{campaign_path}}/{{c.campaign_key}}/duplicar"><button>Duplicar</button></form>
 <form method="post" action="{{campaign_path}}/{{c.campaign_key}}/excluir" onsubmit="return confirm('Excluir esta campanha?')"><button>Excluir</button></form></div>{% else %}<p>Nenhuma campanha cadastrada.</p>{% endfor %}</div>
 </main>
-<script defer src="/static/campaigns-editor.js?v=165alpha"></script>
+<script defer src="/static/campaigns-editor.js?v=166loop"></script>
 {% endblock %}
