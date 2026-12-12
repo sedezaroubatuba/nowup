@@ -130,7 +130,7 @@ def main():
                         # already-open storefront without a full page reload.
                         with app.db() as c:
                             c.execute("UPDATE animated_campaigns164 SET status='paused' WHERE store_id=?", (store,))
-                        store_feed=client.locator('[data-campaign-scope=store]')
+                        store_feed=client.locator('[data-campaign-feed="campaign-browser164"]')
                         client.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
                         expect(store_feed).to_be_hidden()
                         with app.db() as c:
