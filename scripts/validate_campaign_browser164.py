@@ -1,0 +1,113 @@
+"""Full application browser smoke for PR 164, with isolated DB and upload directory.
+Run only as a standalone script in CI, never against production.
+"""
+import os
+import io
+import secrets
+import socket
+import tempfile
+import threading
+import time
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+import sys
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from PIL import Image
+from playwright.sync_api import sync_playwright, expect
+import uvicorn
+
+def main():
+    with tempfile.TemporaryDirectory(prefix='nowup-campaign-browser-') as directory:
+        os.environ.update(NOWUP_DB_ENGINE='sqlite', NOWUP_DB=str(Path(directory)/'db.sqlite'),
+                          NOWUP_UPLOAD_DIR=str(Path(directory)/'uploads'),
+                          NOWUP_ADMIN_EMAIL='campaign164@example.invalid',
+                          NOWUP_ADMIN_PASSWORD='campaign164-test-private-password',
+                          NOWUP_HTTPS='0', NOWUP_BACKUP_ENABLED='0', BREVO_API_KEY='',
+                          NOWUP_EMAIL_FROM='', DATABASE_URL='', NOWUP_PUBLIC_ORIGIN='', NOWUP_BASE_URL='')
+        import app
+        from nowup_storeaccounts345 import MERCHANT_SESSION_COOKIE
+        sock = socket.socket()
+        sock.bind(('127.0.0.1',0))
+        sock.listen(128)
+        base = 'http://127.0.0.1:'+str(sock.getsockname()[1])
+        server = uvicorn.Server(uvicorn.Config(app.app,log_level='warning',lifespan='on'))
+        thread = threading.Thread(target=server.run,kwargs={'sockets':[sock]},daemon=True)
+        thread.start()
+        try:
+            for _ in range(300):
+                if server.started: break
+                if not thread.is_alive(): raise RuntimeError('Application startup failed')
+                time.sleep(.1)
+            assert server.started,'Application startup timed out'
+            expiry=(datetime.now(timezone.utc)+timedelta(hours=2)).isoformat()
+            with app.db() as c:
+                owner=c.execute("INSERT INTO users(role,name,email,password_hash,email_verified,created_at) VALUES('professional','Browser merchant','merchant164@example.invalid',?,1,?)",(app.hash_password('merchant164-test-password'),app.now_iso())).lastrowid
+                store=c.execute("INSERT INTO professionals(user_id,slug,display_name,city,created_at,plan_active,is_premium,offer_mode,admission_status,blocked,is_demo,plan_granted) VALUES(?,'campaign-browser164','Browser store','Ubatuba',?,'ambos',1,'menu','approved',0,0,1)",(owner,app.now_iso())).lastrowid
+                product=c.execute("INSERT INTO products(professional_id,name,category,price_cents,created_at,updated_at) VALUES(?,'Browser product','Geral',1290,?,?)",(store,app.now_iso(),app.now_iso())).lastrowid
+                admin=c.execute("SELECT id FROM users WHERE email='campaign164@example.invalid'").fetchone()[0]
+                tokens={}
+                for uid in (owner,admin):
+                    token=secrets.token_urlsafe(32)
+                    c.execute('INSERT INTO sessions(token,user_id,expires_at,absolute_expires_at238) VALUES(?,?,?,?)',(token,uid,expiry,expiry))
+                    tokens[uid]=token
+            img=io.BytesIO()
+            Image.new('RGB',(160,100),'blue').save(img,'PNG')
+            with sync_playwright() as playwright:
+                for engine,viewport,uid,cookie,editor,feed in [
+                    ('chromium',{'width':1280,'height':800},admin,'nowup_session','/admin/campanhas-animadas','/api/campanhas-animadas'),
+                    ('webkit',{'width':390,'height':844},owner,MERCHANT_SESSION_COOKIE,'/painel/campanhas-animadas','/api/loja/campaign-browser164/campanhas-animadas')]:
+                    browser=getattr(playwright,engine).launch()
+                    context=browser.new_context(viewport=viewport)
+                    context.add_cookies([{'name':cookie,'value':tokens[uid],'url':base}])
+                    page=context.new_page()
+                    response=page.goto(base+editor)
+                    assert response.status==200,(engine,response.status,page.locator('body').inner_text()[:500])
+                    form=page.locator('[data-campaign-editor]')
+                    expect(form.locator('[data-gallery] button')).to_have_count(20)
+                    expect(form.locator('[name=motion] option')).to_have_count(5)
+                    form.locator('[name=title]').fill('Oferta browser '+engine)
+                    form.locator('[name=price]').fill('9,90')
+                    form.locator('[name=old]').fill('12,90')
+                    form.locator('[data-gallery] button').nth(13).click()
+                    form.locator('[name=motion]').select_option('rise')
+                    form.locator('[name=product_id]').select_option(str(product))
+                    form.locator('[name=status]').select_option('published')
+                    form.locator('[name=photo]').set_input_files({'name':'test.png','mimeType':'image/png','buffer':img.getvalue()})
+                    expect(form.locator('[data-photo-controls]')).to_be_visible()
+                    form.locator('[data-photo-cancel]').click()
+                    expect(form.locator('[data-photo-controls]')).to_be_hidden()
+                    form.locator('[name=photo]').set_input_files({'name':'test.png','mimeType':'image/png','buffer':img.getvalue()})
+                    expect(form.locator('[data-photo-controls]')).to_be_visible()
+                    form.locator('[data-zoom]').fill('1.5')
+                    form.locator('[data-photo-confirm]').click()
+                    expect(form.locator('[data-confirmed]')).to_have_value('1')
+                    form.locator('[data-play]').click()
+                    expect(form.locator('.nu164-preview .nu-campaign')).to_have_attribute('data-running','true')
+                    with page.expect_navigation() as nav:
+                        form.locator('button[type=submit]').click()
+                    assert nav.value.status==200,(engine,nav.value.status)
+                    expect(page.locator('.nu164-list')).to_contain_text('Oferta browser '+engine)
+                    public=browser.new_context(viewport=viewport)
+                    items=public.request.get(base+feed).json()['items']
+                    assert len(items)==1 and items[0]['price_cents']==990 and items[0]['product_store_slug']=='campaign-browser164',items
+                    client=public.new_page()
+                    if uid==owner:
+                        response=client.goto(base+'/p/campaign-browser164/menu')
+                        assert response.status==200,response.status
+                        card=client.locator('[data-campaign-slot] .nu-campaign')
+                        expect(card).to_contain_text('Oferta browser '+engine)
+                        expect(card.locator('a')).to_have_attribute('href','/p/campaign-browser164/menu?produto='+str(product)+'#produto-'+str(product))
+                        client.locator('[data-campaign-pause]').click()
+                        expect(card).to_have_attribute('data-running','false')
+                    public.close()
+                    context.close()
+                    browser.close()
+                    print(engine+' editor, crop, persistence and public scope OK',flush=True)
+        finally:
+            server.should_exit=True
+            thread.join(timeout=15)
+            sock.close()
+
+if __name__=='__main__':
+    main()
