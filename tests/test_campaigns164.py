@@ -12,14 +12,14 @@ class CampaignTests(unittest.TestCase):
         self.db.execute("PRAGMA foreign_keys=ON")
         self.db.executescript("""
           CREATE TABLE users(id INTEGER PRIMARY KEY,role TEXT,is_active INTEGER);
-          CREATE TABLE professionals(id INTEGER PRIMARY KEY,user_id INTEGER,blocked INTEGER,
+          CREATE TABLE professionals(id INTEGER PRIMARY KEY,user_id INTEGER,slug TEXT,blocked INTEGER,
           admission_status TEXT,is_demo INTEGER,plan_active TEXT,is_premium INTEGER,
           offer_mode TEXT,billing_due_date TEXT,plan_granted INTEGER);
           CREATE TABLE products(id INTEGER PRIMARY KEY,professional_id INTEGER,available INTEGER);
           INSERT INTO users VALUES(1,'admin',1),(2,'professional',1),(3,'professional',1),(4,'professional',1);
-          INSERT INTO professionals VALUES(20,2,0,'approved',0,'completo',1,'catalog','',1),
-          (30,3,0,'approved',0,'ambos',1,'menu','2027-01-01',0),
-          (40,4,0,'approved',0,'cardapio',1,'menu','',1);
+          INSERT INTO professionals VALUES(20,2,'owner',0,'approved',0,'completo',1,'catalog','',1),
+          (30,3,'other',0,'approved',0,'ambos',1,'menu','2027-01-01',0),
+          (40,4,'mini',0,'approved',0,'cardapio',1,'menu','',1);
           INSERT INTO products VALUES(200,20,1),(300,30,1);
         """)
         c.migrate(self.db)
@@ -75,9 +75,13 @@ class CampaignTests(unittest.TestCase):
     def test_global_and_product_removed(self):
         self.save(1,None)
         self.assertEqual(len(c.public_list(self.db,None,NOW)),1)
+        self.assertEqual(c.public_list(self.db,None,NOW)[0]["product_store_slug"],"owner")
         self.assertEqual(c.public_list(self.db,20,NOW),[])
         self.db.execute("UPDATE products SET available=0 WHERE id=200")
         self.assertEqual(c.public_list(self.db,None,NOW),[])
+    def test_unlinked_campaign(self):
+        self.save(product_id=None)
+        self.assertIsNone(c.public_list(self.db,20,NOW)[0]["product_store_slug"])
     def test_photo_filename(self):
         with self.assertRaises(c.InvalidCampaign):
             c.save(self.db,2,20,self.data,photo="../abc.jpg",now=NOW)
