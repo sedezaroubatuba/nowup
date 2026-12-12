@@ -3455,6 +3455,12 @@ nowup_banners207.configure(globals())
 app.include_router(nowup_banners207.router)
 app.router.add_event_handler('startup',nowup_banners207.initialize)
 
+# Animated campaigns: isolated migration, routes and authorization.
+import nowup_campaign_routes164
+nowup_campaign_routes164.configure(globals())
+app.include_router(nowup_campaign_routes164.router)
+app.router.add_event_handler('startup',nowup_campaign_routes164.initialize)
+
 # V211: banners da página inicial, com gestão no ADM.
 import nowup_home210
 nowup_home210.configure(globals())
