@@ -1,14 +1,18 @@
 {% extends 'base.html' %}
 {% block title %}Campanhas animadas | NowUp{% endblock %}
 {% block content %}
-<link rel="stylesheet" href="/static/campaigns-animated.css?v=164b">
+<link rel="stylesheet" href="/static/campaigns-animated.css?v=165alpha">
 <style>
-.nu164-editor{max-width:960px;margin:20px auto;padding:12px}
+.nu164-editor{width:100%;min-width:0;max-width:960px;margin:20px auto;padding:12px;box-sizing:border-box;overflow-wrap:anywhere}
+.nu164-editor form,.nu164-editor form>*{min-width:0;max-width:100%}
 .nu164-editor form{display:grid;gap:12px}
-.nu164-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
-.nu164-fields label{display:grid;gap:4px}
+.nu164-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));gap:12px}
+.nu164-fields label{display:grid;gap:4px;min-width:0}
+.nu164-fields input,.nu164-fields select{min-width:0;max-width:100%}
+.nu164-gallery button{min-width:0;color:#fff!important}
+@media(max-width:600px){.nu164-fields{grid-template-columns:repeat(2,minmax(0,1fr))}.nu164-gallery{grid-template-columns:repeat(3,minmax(0,1fr))}.nu164-editor{padding:10px}.nu164-editor input,.nu164-editor select{font-size:16px}}
 .nu164-fields input,.nu164-fields select{width:100%;min-height:40px;padding:6px;box-sizing:border-box}
-.nu164-gallery{display:grid;grid-template-columns:repeat(auto-fit,minmax(100px,1fr));gap:6px}
+.nu164-gallery{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,100px),1fr));gap:6px}
 .nu164-gallery button[aria-pressed=true]{outline:3px solid #6928bd;outline-offset:2px}
 .nu164-list{display:grid;gap:10px;margin:20px 0}
 .nu164-row{padding:12px;border:1px solid #ddd;border-radius:12px}
@@ -29,21 +33,22 @@
 <label>Chamada<input name="label" data-field="label" maxlength="60" required value="{{e.label or 'OFERTA'}}"></label>
 <label>Preço (R$)<input name="price" data-field="price" inputmode="decimal" required value="{{'%.2f'|format(e.price_cents/100) if e.price_cents else ''}}"></label>
 <label>Preço anterior (opcional)<input name="old" data-field="old" inputmode="decimal" value="{{'%.2f'|format(e.old_cents/100) if e.old_cents else ''}}"></label>
-{% if products %}<label>Vincular produto da loja<select name="product_id"><option value="">Sem vínculo</option>{% for p in products %}<option value="{{p.id}}" {% if e.product_id==p.id %}selected{% endif %}>{{p.name}}</option>{% endfor %}</select></label>{% endif %}
+{% if products %}<label>Vincular produto da loja<select name="product_id"><option value="">Sem vínculo</option>{% for p in products %}<option data-title="{{p.product_name|default(p.name)}}" data-price="{{'%.2f'|format(p.price_cents/100) if p.price_cents else ''}}" value="{{p.id}}" {% if e.product_id==p.id %}selected{% endif %}>{{p.name}}</option>{% endfor %}</select></label>{% endif %}
 <label>Movimento<select name="motion" data-field="motion">{% for m in campaign_motions %}<option value="{{m}}" {% if e.motion==m %}selected{% endif %}>{{ {'slide':'Deslizar','zoom':'Zoom','rotate':'Girar','light':'Luz','rise':'Subir'}[m] }}</option>{% endfor %}</select></label>
 <label>Duração<select name="duration">{% for d in campaign_durations %}<option value="{{d}}" {% if (e.duration or 5)==d %}selected{% endif %}>{{d}} segundos</option>{% endfor %}</select></label>
 <label>Situação<select name="status">{% for s,n in [('draft','Rascunho'),('published','Publicada'),('paused','Pausada')] %}<option value="{{s}}" {% if e.status==s %}selected{% endif %}>{{n}}</option>{% endfor %}</select></label>
-<label>Início (horário com fuso, ex. 2026-12-12T10:00:00-03:00)<input name="starts_at" value="{{e.starts_at or ''}}"></label>
-<label>Fim (opcional)<input name="ends_at" value="{{e.ends_at or ''}}"></label>
+<label>Início (Brasília; vazio = imediato)<input type="datetime-local" name="starts_at" value="{{e.starts_at or ''}}"></label>
+<label>Fim (Brasília; vazio = sem término)<input type="datetime-local" name="ends_at" value="{{e.ends_at or ''}}"></label>
 </div>
 <h2>Escolha o fundo</h2><div data-gallery class="nu164-gallery"></div>
-<label>Foto do produto<input type="file" name="photo" data-field="photo" data-simple-upload accept="image/jpeg,image/png,image/webp" {% if not editing %}required{% endif %}></label>
+<label>Foto do produto<input type="file" name="photo" data-field="photo" accept="image/jpeg,image/png,image/webp" {% if not editing %}required{% endif %}></label>
 <div data-photo-controls hidden>
-<label>Zoom <input type="range" data-zoom min="1" max="3" step=".05" value="1"></label>
+<label>Zoom <input type="range" data-zoom min=".5" max="3" step=".05" value="1"></label>
 <label>Posição horizontal <input type="range" data-x min="-100" max="100" value="0"></label>
 <label>Posição vertical <input type="range" data-y min="-100" max="100" value="0"></label>
-<canvas data-crop width="800" height="800" style="width:min(100%,300px);display:block"></canvas>
-<button type="button" data-photo-confirm>Confirmar recorte</button><button type="button" data-photo-cancel>Cancelar foto</button>
+<label><input type="checkbox" data-remove-white checked> Remover fundo branco automaticamente</label>
+<canvas data-crop width="800" height="800" style="width:min(100%,300px);display:block;background:repeating-conic-gradient(#ddd 0% 25%,#fff 0% 50%) 0 0/20px 20px"></canvas>
+<button type="button" data-photo-confirm>Confirmar foto e posição</button><button type="button" data-photo-cancel>Cancelar foto</button>
 </div>
 <p data-error role="alert"></p>
 <div class="nu164-preview"><article class="nu-campaign" data-bg="{{e.background or '01'}}" data-motion="{{e.motion or 'slide'}}" data-running="false">
@@ -56,5 +61,5 @@
 <form method="post" action="{{campaign_path}}/{{c.campaign_key}}/duplicar"><button>Duplicar</button></form>
 <form method="post" action="{{campaign_path}}/{{c.campaign_key}}/excluir" onsubmit="return confirm('Excluir esta campanha?')"><button>Excluir</button></form></div>{% else %}<p>Nenhuma campanha cadastrada.</p>{% endfor %}</div>
 </main>
-<script defer src="/static/campaigns-editor.js?v=164b"></script>
+<script defer src="/static/campaigns-editor.js?v=165alpha"></script>
 {% endblock %}
