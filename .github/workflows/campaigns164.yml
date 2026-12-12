@@ -2,18 +2,56 @@ name: Campaigns 164 - isolated validation
 on:
   pull_request:
     paths:
-      - 'nowup_campaigns164.py'
-      - 'tests/test_campaigns164.py'
+      - '**campaign*164*'
+      - 'static/campaigns-*'
+      - 'templates/campaigns164.html'
+      - 'templates/promotions.html'
+      - 'templates/menu.html'
+      - 'templates/profile.html'
+      - 'templates/pro_panel.html'
+      - 'app.py'
       - '.github/workflows/campaigns164.yml'
 permissions:
   contents: read
 jobs:
   campaign-core:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
       - run: python -m unittest discover -s tests -p test_campaigns164.py -v
+      - run: python -m pip install -r requirements-dev.txt
+      - run: python -m unittest discover -s tests -p test_campaign_routes164.py -v
+      - run: python -m py_compile nowup_campaigns164.py nowup_campaign_routes164.py app.py
+      - run: node --check static/campaigns-editor.js && node --check static/campaigns-public164.js
+  campaign-postgres:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: campaign_test
+          POSTGRES_PASSWORD: campaign_test
+          POSTGRES_DB: campaign_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U campaign_test -d campaign_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      NOWUP_CAMPAIGN_PG_TEST: '1'
+      NOWUP_DB_ENGINE: postgres
+      DATABASE_URL: postgresql://campaign_test:campaign_test@127.0.0.1:5432/campaign_test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install 'psycopg[binary,pool]>=3.2,<4' 'sqlglot>=30.24,<31'
+      - run: python -m unittest discover -s tests -p test_campaign_postgres164.py -v
