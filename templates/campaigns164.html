@@ -29,7 +29,7 @@
 <label>Chamada<input name="label" data-field="label" maxlength="60" required value="{{e.label or 'OFERTA'}}"></label>
 <label>Preço (R$)<input name="price" data-field="price" inputmode="decimal" required value="{{'%.2f'|format(e.price_cents/100) if e.price_cents else ''}}"></label>
 <label>Preço anterior (opcional)<input name="old" data-field="old" inputmode="decimal" value="{{'%.2f'|format(e.old_cents/100) if e.old_cents else ''}}"></label>
-{% if products %}<label>Vincular produto da loja<select name="product_id"><option value="">Sem vínculo</option>{% for p in products %}<option value="{{p.id}}" {% if e.product_id==p.id %}selected{% endif %}>{{p.name}}</option>{% endfor %}</select></label>{% endif %}
+{% if products %}<label>Vincular produto da loja<select name="product_id"><option value="">Sem vínculo</option>{% for p in products %}<option value="{{p.id}}" data-product-name="{{p.product_name|default(p.name)}}" {% if e.product_id==p.id %}selected{% endif %}>{{p.name}}</option>{% endfor %}</select></label>{% endif %}
 <label>Movimento<select name="motion" data-field="motion">{% for m in campaign_motions %}<option value="{{m}}" {% if e.motion==m %}selected{% endif %}>{{ {'slide':'Deslizar','zoom':'Zoom','rotate':'Girar','light':'Luz','rise':'Subir'}[m] }}</option>{% endfor %}</select></label>
 <label>Duração<select name="duration">{% for d in campaign_durations %}<option value="{{d}}" {% if (e.duration or 5)==d %}selected{% endif %}>{{d}} segundos</option>{% endfor %}</select></label>
 <label>Situação<select name="status">{% for s,n in [('draft','Rascunho'),('published','Publicada'),('paused','Pausada')] %}<option value="{{s}}" {% if e.status==s %}selected{% endif %}>{{n}}</option>{% endfor %}</select></label>
@@ -39,6 +39,7 @@
 <h2>Escolha o fundo</h2><div data-gallery class="nu164-gallery"></div>
 <label>Foto do produto<input type="file" name="photo" data-field="photo" data-simple-upload accept="image/jpeg,image/png,image/webp" {% if not editing %}required{% endif %}></label>
 <div data-photo-controls hidden>
+<label><input type="checkbox" data-remove-white> Remover fundo branco (opcional)</label>
 <label>Zoom <input type="range" data-zoom min="1" max="3" step=".05" value="1"></label>
 <label>Posição horizontal <input type="range" data-x min="-100" max="100" value="0"></label>
 <label>Posição vertical <input type="range" data-y min="-100" max="100" value="0"></label>
@@ -56,5 +57,5 @@
 <form method="post" action="{{campaign_path}}/{{c.campaign_key}}/duplicar"><button>Duplicar</button></form>
 <form method="post" action="{{campaign_path}}/{{c.campaign_key}}/excluir" onsubmit="return confirm('Excluir esta campanha?')"><button>Excluir</button></form></div>{% else %}<p>Nenhuma campanha cadastrada.</p>{% endfor %}</div>
 </main>
-<script defer src="/static/campaigns-editor.js?v=164c"></script>
+<script defer src="/static/campaigns-editor.js?v=164d"></script>
 {% endblock %}
