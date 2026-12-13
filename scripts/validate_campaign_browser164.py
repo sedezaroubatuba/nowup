@@ -194,13 +194,26 @@ def main():
                     expect(global_card).not_to_contain_text('Oferta browser webkit')
                     expect(global_card.locator('a')).to_have_attribute('href','/p/campaign-browser164/menu?produto='+str(product)+'#produto-'+str(product))
                     if engine=='chromium':
-                        pause=global_feed.locator('[data-campaign-pause]')
-                        pause.click()
-                        observe_restarts(global_feed)
-                        pause.click()
-                        assert_cycle(client,3)
-                        pause.click()
-                        assert_paused(client,global_card,3)
+                        # Cover every persisted interval in the actual public feed,
+                        # not only in the editor preview. The DB is disposable.
+                        for seconds in (3,5,8,10):
+                            if seconds!=3:
+                                with app.db() as c:
+                                    c.execute('UPDATE animated_campaigns164 SET duration=? WHERE campaign_key=?',
+                                              (seconds,items[0]['campaign_key']))
+                                assert public.request.get(base+feed).json()['items'][0]['duration']==seconds
+                                client.reload()
+                                expect(global_card).to_contain_text('Oferta browser chromium')
+                            pause=global_feed.locator('[data-campaign-pause]')
+                            pause.click()
+                            observe_restarts(global_feed)
+                            pause.click()
+                            assert_cycle(client,seconds)
+                            pause.click()
+                            assert_paused(client,global_card,seconds)
+                        with app.db() as c:
+                            c.execute('UPDATE animated_campaigns164 SET duration=3 WHERE campaign_key=?',
+                                      (items[0]['campaign_key'],))
                     expect(client.locator('link[rel=manifest]')).to_have_attribute('href', '/static/nowup.webmanifest?v=196')
                     manifest=public.request.get(base+'/static/nowup.webmanifest').json()
                     assert manifest['display']=='standalone',manifest
