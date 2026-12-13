@@ -158,13 +158,43 @@ def public_store(slug: str):
         row = conn.execute('SELECT id FROM professionals WHERE slug=?', (slug,)).fetchone()
         return public_response(core.public_list(conn, row['id']) if row else [])
 
+def automatic_offers(conn, store_id):
+    from nowup_vitrine473 import shelves
+    try:
+        store=dict(core._store(conn,store_id,core._now()))
+    except core.CampaignForbidden:
+        return []
+    store["shop_status"]=G["shop_status"](store)
+    groups,_,_=shelves(conn,store)
+    result=[]
+    for item in groups.get("promocoes",("",[]))[1]:
+        if not item.get("image_filename") or item.get("sold_by_weight370"):
+            continue
+        cover=item.get("promo_cover167")
+        result.append(dict(campaign_key="auto-"+str(item["id"]),product_id=item["id"],
+            product_store_slug=store["slug"],title=item["name"],label="OFERTA · "+store["display_name"],
+            photo=item["image_filename"],price_cents=item["price"],old_cents=item["price_cents"],
+            background=cover if cover in core.BACKGROUNDS else "02",motion="slide",duration=5,automatic=True,kind="product"))
+    return result
+
+def store_presentation(conn, store_id):
+    auto=automatic_offers(conn,store_id)
+    ids={item["product_id"] for item in auto}
+    return auto+[c for c in core.public_list(conn,store_id) if c["product_id"] not in ids]
+
+@router.get('/api/loja/{slug}/apresentacao')
+def public_store_presentation(slug: str):
+    with closing(G['db']()) as conn:
+        row=conn.execute('SELECT id FROM professionals WHERE slug=?',(slug,)).fetchone()
+        return public_response(store_presentation(conn,row['id']) if row else [])
+
 @router.get('/api/vitrine/campanhas-animadas')
 def public_merchant_home(stores: str = ''):
-    slugs=list(dict.fromkeys(s for s in stores.split(',') if s))[:50]
+    slugs=list(dict.fromkeys(s for s in stores.split(',') if s and len(s)<=150))[:50]
     items=[]
     with closing(G['db']()) as conn:
         for slug in slugs:
             row=conn.execute('SELECT id FROM professionals WHERE slug=?',(slug,)).fetchone()
             if row:
-                items.extend(core.public_list(conn,row['id']))
+                items.extend(store_presentation(conn,row['id']))
     return public_response(items[:100])
