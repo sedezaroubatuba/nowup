@@ -768,7 +768,7 @@ def init_db():
     ensure_column(conn, "professionals", "pix_receiver_name", "TEXT NOT NULL DEFAULT ''")
     ensure_column(conn, "professionals", "pix_receiver_city", "TEXT NOT NULL DEFAULT ''")
     ensure_column(conn, "products", "promo_price_cents", "INTEGER NOT NULL DEFAULT 0")
-    ensure_column(conn, "products", "promo_cover167", "TEXT NOT NULL DEFAULT '02'")
+    ensure_column(conn, "products", "promo_cover167", "TEXT NOT NULL DEFAULT ''")
     ensure_column(conn, "products", "featured", "INTEGER NOT NULL DEFAULT 0")
     ensure_column(conn, "products", "max_quantity", "INTEGER NOT NULL DEFAULT 99")
     __import__("nowup_subcategories448").migrate(conn, ensure_column)
