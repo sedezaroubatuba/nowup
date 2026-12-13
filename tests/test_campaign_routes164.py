@@ -145,6 +145,10 @@ class RouteTests(unittest.TestCase):
         with self.db() as conn:
             self.assertEqual(tuple(conn.execute("SELECT promo_cover167,price_cents,name FROM products WHERE id=200").fetchone()),('09',1200,'Produto'))
             self.assertEqual(conn.execute("SELECT promo_cover167 FROM products WHERE id=300").fetchone()[0],'')
+        with patch.object(routes,'promotion_products169',side_effect=offers):
+            self.assertEqual(self.client.post(path,data={'cover':''},headers=self.headers(2),follow_redirects=False).status_code,303)
+        with self.db() as conn:
+            self.assertEqual(tuple(conn.execute("SELECT promo_cover167,price_cents,name FROM products WHERE id=200").fetchone()),('',1200,'Produto'))
 
     def test_csrf_plan_crop_product(self):
         for uid in (1,4,5):
