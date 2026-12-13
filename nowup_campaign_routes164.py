@@ -61,12 +61,13 @@ def editor(request, admin):
                 products = conn.execute(
                     f"SELECT pr.id, pr.name || ' — ' || p.display_name AS name, pr.name AS product_name, pr.price_cents FROM products pr JOIN professionals p ON p.id=pr.professional_id WHERE pr.available=1 AND p.id IN ({marks}) ORDER BY p.display_name,pr.name",
                     tuple(sorted(eligible))).fetchall()
+        offers = promotion_products169(conn, store)[1] if store is not None else []
     if editing:
         for field in ('starts_at', 'ends_at'):
             if editing[field]:
                 editing[field] = core.datetime.fromisoformat(editing[field]).astimezone(core.BR_TZ).strftime('%Y-%m-%dT%H:%M')
     return G['templates'].TemplateResponse('campaigns164.html', G['context'](
-        request, campaigns=rows, editing=editing, products=products, campaign_path=base(admin),
+        request, campaigns=rows, editing=editing, products=products, offers=offers, campaign_path=base(admin),
         campaign_admin=admin, campaign_backgrounds=sorted(core.BACKGROUNDS),
         campaign_motions=sorted(core.MOTIONS), campaign_durations=sorted(core.DURATIONS)))
 
@@ -207,10 +208,12 @@ def automatic_offers(conn, store_id):
         if not item.get("image_filename") or item.get("sold_by_weight370"):
             continue
         cover=item.get("promo_cover167")
+        if cover not in core.BACKGROUNDS:
+            continue
         result.append(dict(campaign_key="auto-"+str(item["id"]),product_id=item["id"],
             product_store_slug=store["slug"],title=item["name"],label=("COMBO" if item.get("is_combo256") else "OFERTA")+" · "+store["display_name"],
             photo=item["image_filename"],price_cents=item["price"],old_cents=item["price_cents"] if item["price_cents"]>item["price"] else None,
-            background=cover if cover in core.BACKGROUNDS else "02",motion="slide",duration=5,automatic=True,kind="product"))
+            background=cover,motion="slide",duration=5,automatic=True,kind="product"))
     return result
 
 def store_presentation(conn, store_id):
