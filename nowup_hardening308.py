@@ -41,18 +41,25 @@ class PublicFiles(StaticFiles):
             raise HTTPException(404,'Arquivo não encontrado')
         return await super().get_response(path,scope)
 
-def save_photo(upload,directory,limit=5*1024*1024):
+def save_photo(upload,directory,limit=5*1024*1024,*,preserve_alpha=False):
     if upload.content_type not in {'image/jpeg','image/png','image/webp'}:raise HTTPException(400,'Formato inválido. Use JPG, PNG ou WebP')
     data=upload.file.read(limit+1)
     if len(data)>limit:raise HTTPException(413,'Imagem maior que 5 MB')
     try:
         with Image.open(io.BytesIO(data)) as source:
             if source.format not in ('JPEG','PNG','WEBP') or source.width*source.height>24_000_000:raise ValueError()
-            image=ImageOps.exif_transpose(source).convert('RGB');image.thumbnail((1600,1600))
+            alpha=preserve_alpha and ('A' in source.getbands() or 'transparency' in source.info)
+            image=ImageOps.exif_transpose(source).convert('RGBA' if alpha else 'RGB');image.thumbnail((1600,1600))
         # Re-encoding strips EXIF/location data. A partial write never becomes public.
-        output=io.BytesIO();image.save(output,'JPEG',quality=86,optimize=True)
+        output=io.BytesIO()
+        if alpha:
+            # RGBA already contains all transparency; do not carry arbitrary
+            # source metadata (including embedded ICC payloads) into public PNGs.
+            image.info.clear()
+            image.save(output,'PNG',optimize=True)
+        else:image.save(output,'JPEG',quality=86,optimize=True)
     except (OSError,ValueError,Image.DecompressionBombError):raise HTTPException(400,'Arquivo não é uma imagem válida ou excede a resolução permitida')
-    directory=Path(directory);name=secrets.token_hex(16)+'.jpg';temporary=directory/('.'+name+'.tmp')
+    directory=Path(directory);name=secrets.token_hex(16)+('.png' if alpha else '.jpg');temporary=directory/('.'+name+'.tmp')
     try:
         with temporary.open('xb') as stream:
             stream.write(output.getvalue());stream.flush();os.fsync(stream.fileno())

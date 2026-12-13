@@ -9,7 +9,7 @@ for(const root of document.querySelectorAll('[data-campaign-feed]')){
  const slot=root.querySelector('[data-campaign-slot]'),pause=root.querySelector('[data-campaign-pause]'),next=root.querySelector('[data-campaign-next]');
  let items=[],index=0,timer=null,paused=reduced.matches;
  const money=n=>new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'}).format(n/100);
- function schedule(){clearTimeout(timer);if(!paused&&!document.hidden&&items.length>1)timer=setTimeout(()=>{index=(index+1)%items.length;render();},items[index].duration*1000);}
+ function schedule(){clearTimeout(timer);if(paused||document.hidden||!items.length)return;timer=setTimeout(()=>{if(paused||document.hidden||!root.isConnected)return;if(items.length===1){const card=slot.querySelector('.nu-campaign');if(card&&!reduced.matches){card.dataset.running='false';void card.offsetWidth;card.dataset.running='true';}schedule();}else{index=(index+1)%items.length;render();}},items[index].duration*1000);}
  function render(){const c=items[index];if(!c)return;const card=document.createElement('article');card.className='nu-campaign';card.dataset.bg=c.background;card.dataset.motion=c.motion;card.dataset.running=String(!paused&&!reduced.matches);
  const img=document.createElement('img');img.className='nu-campaign__image';img.alt='';img.src='/uploads/'+encodeURIComponent(c.photo);card.append(img);
  const copy=document.createElement('div');copy.className='nu-campaign__copy';

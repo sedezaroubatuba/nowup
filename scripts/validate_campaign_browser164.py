@@ -17,6 +17,32 @@ from PIL import Image
 from playwright.sync_api import sync_playwright, expect
 import uvicorn
 
+def observe_restarts(container):
+    # Delegate to the stable container: the public rotator may replace its card.
+    container.evaluate("""el => {
+        window.campaignStarts = [];
+        if (!el.dataset.testAnimationListener) {
+            el.dataset.testAnimationListener = '1';
+            el.addEventListener('animationstart', e => {
+                if (e.target.matches('.nu-campaign__image'))
+                    window.campaignStarts.push(performance.now());
+            });
+        }
+    }""")
+
+def assert_cycle(page, seconds):
+    page.wait_for_function("window.campaignStarts.length >= 2", timeout=(seconds+5)*1000)
+    elapsed=page.evaluate("window.campaignStarts[1]-window.campaignStarts[0]")
+    assert seconds*1000-250 <= elapsed <= seconds*1000+2000, (seconds,elapsed)
+
+def assert_paused(page, card, seconds):
+    expect(card).to_have_attribute('data-running','false')
+    # Reset the observation after pause; there must be no new animation start.
+    page.evaluate("window.campaignStarts = []")
+    page.wait_for_timeout(seconds*1000+250)
+    assert page.evaluate("window.campaignStarts.length")==0
+    expect(card).to_have_attribute('data-running','false')
+
 def main():
     with tempfile.TemporaryDirectory(prefix='nowup-campaign-browser-') as directory:
         os.environ.update(NOWUP_DB_ENGINE='sqlite', NOWUP_DB=str(Path(directory)/'db.sqlite'),
@@ -52,7 +78,14 @@ def main():
                     c.execute('INSERT INTO sessions(token,user_id,expires_at,absolute_expires_at238) VALUES(?,?,?,?)',(token,uid,expiry,expiry))
                     tokens[uid]=token
             img=io.BytesIO()
-            Image.new('RGB',(160,100),'blue').save(img,'PNG')
+            sample=Image.new('RGB',(160,100),'white')
+            sample.paste('blue',(30,20,130,80))
+            sample.paste('white',(75,45,85,55))
+            sample.save(img,'PNG')
+            transparent=io.BytesIO()
+            original=Image.new('RGBA',(160,100),(0,0,0,0))
+            original.paste((255,255,255,255),(30,20,130,80))
+            original.save(transparent,'PNG')
             with sync_playwright() as playwright:
                 for engine,viewport,uid,cookie,editor,feed in [
                     ('chromium',{'width':1280,'height':800},admin,'nowup_session','/admin/campanhas-animadas','/api/campanhas-animadas'),
@@ -66,24 +99,55 @@ def main():
                     form=page.locator('[data-campaign-editor]')
                     expect(form.locator('[data-gallery] button')).to_have_count(20)
                     expect(form.locator('[name=motion] option')).to_have_count(5)
+                    assert page.evaluate('document.documentElement.scrollWidth <= innerWidth + 1'), 'horizontal overflow'
+                    form.locator('[name=product_id]').select_option(str(product))
+                    expect(form.locator('[name=title]')).to_have_value('Browser product')
+                    expect(form.locator('[name=price]')).to_have_value('12,90')
+                    expect(form.locator('[name=starts_at]')).to_have_attribute('type','datetime-local')
                     form.locator('[name=title]').fill('Oferta browser '+engine)
                     form.locator('[name=price]').fill('9,90')
                     form.locator('[name=old]').fill('12,90')
                     form.locator('[data-gallery] button').nth(13).click()
                     form.locator('[name=motion]').select_option('rise')
-                    form.locator('[name=product_id]').select_option(str(product))
                     form.locator('[name=status]').select_option('published')
                     form.locator('[name=photo]').set_input_files({'name':'test.png','mimeType':'image/png','buffer':img.getvalue()})
                     expect(form.locator('[data-photo-controls]')).to_be_visible()
+                    expect(page.locator('dialog.image-editor[open]')).to_have_count(0)
+                    expect(form.locator('[data-remove-white]')).to_be_checked()
+                    # A pixel within the original white border (not the canvas padding).
+                    assert form.locator('[data-crop]').evaluate('(c) => c.getContext("2d").getImageData(20,400,1,1).data[3]')==0
+                    form.locator('[data-remove-white]').uncheck()
+                    assert form.locator('[data-crop]').evaluate('(c) => c.getContext("2d").getImageData(20,400,1,1).data[3]')==255
+                    form.locator('[name=photo]').set_input_files({'name':'transparent.png','mimeType':'image/png','buffer':transparent.getvalue()})
+                    expect(form.locator('[data-remove-white]')).not_to_be_checked()
+                    assert form.locator('[data-crop]').evaluate('(c) => c.getContext("2d").getImageData(400,400,1,1).data[3]')==255
                     form.locator('[data-photo-cancel]').click()
                     expect(form.locator('[data-photo-controls]')).to_be_hidden()
                     form.locator('[name=photo]').set_input_files({'name':'test.png','mimeType':'image/png','buffer':img.getvalue()})
                     expect(form.locator('[data-photo-controls]')).to_be_visible()
+                    assert form.locator('[data-crop]').evaluate('(c) => c.getContext("2d").getImageData(0,0,1,1).data[3]') == 0
                     form.locator('[data-zoom]').fill('1.5')
+                    form.locator('[data-x]').fill('10')
+                    form.locator('[name=starts_at]').fill('2020-01-01T12:30')
+                    form.locator('[name=ends_at]').fill('2099-01-01T12:30')
                     form.locator('[data-photo-confirm]').click()
                     expect(form.locator('[data-confirmed]')).to_have_value('1')
-                    form.locator('[data-play]').click()
-                    expect(form.locator('.nu164-preview .nu-campaign')).to_have_attribute('data-running','true')
+                    expect(page.locator('dialog.image-editor[open]')).to_have_count(0)
+                    assert form.locator('[name=photo]').evaluate('(el)=>el.files[0].type')=='image/png'
+                    preview=form.locator('.nu164-preview')
+                    preview_card=preview.locator('.nu-campaign')
+                    # Verify all selectable delays in desktop and mobile browsers.
+                    for seconds in (3,5,8,10):
+                        form.locator('[name=duration]').select_option(str(seconds))
+                        observe_restarts(preview)
+                        form.locator('[data-play]').click()
+                        expect(preview_card).to_have_attribute('data-running','true')
+                        assert_cycle(page,seconds)
+                        form.locator('[data-play]').click()
+                        expect(form.locator('[data-play]')).to_have_attribute('aria-pressed','false')
+                        if seconds==3:
+                            assert_paused(page,preview_card,seconds)
+                    form.locator('[name=duration]').select_option('3')
                     with page.expect_navigation() as nav:
                         form.locator('button[type=submit]').click()
                     assert nav.value.status==200,(engine,nav.value.status)
@@ -91,6 +155,19 @@ def main():
                     public=browser.new_context(viewport=viewport)
                     items=public.request.get(base+feed).json()['items']
                     assert len(items)==1 and items[0]['price_cents']==990 and items[0]['product_store_slug']=='campaign-browser164',items
+                    assert items[0]['photo'].endswith('.png'),items
+                    with Image.open(Path(directory)/'uploads'/items[0]['photo']) as saved:
+                        assert saved.mode=='RGBA' and saved.getpixel((0,0))[3]==0
+                        # At zoom 1.5 the horizontal offset is 20 px; interior white survives.
+                        assert saved.getpixel((420,400))==(255,255,255,255)
+                    with app.db() as c:
+                        row=c.execute('SELECT starts_at,ends_at FROM animated_campaigns164 WHERE campaign_key=?',(items[0]['campaign_key'],)).fetchone()
+                        assert row['starts_at']=='2020-01-01T15:30:00+00:00' and row['ends_at']=='2099-01-01T15:30:00+00:00'
+                    page.goto(base+editor+'?editar='+items[0]['campaign_key'])
+                    expect(page.locator('[name=starts_at]')).to_have_value('2020-01-01T12:30')
+                    expect(page.locator('[name=ends_at]')).to_have_value('2099-01-01T12:30')
+                    expect(page.locator('[name=title]')).to_have_value('Oferta browser '+engine)
+                    expect(page.locator('[name=price]')).to_have_value('9.90')
                     client=public.new_page()
                     if uid==owner:
                         response=client.goto(base+'/p/campaign-browser164/menu')
@@ -98,8 +175,15 @@ def main():
                         card=client.locator('[data-campaign-slot] .nu-campaign')
                         expect(card).to_contain_text('Oferta browser '+engine)
                         expect(card.locator('a')).to_have_attribute('href','/p/campaign-browser164/menu?produto='+str(product)+'#produto-'+str(product))
-                        client.locator('[data-campaign-pause]').click()
-                        expect(card).to_have_attribute('data-running','false')
+                        store_feed=client.locator('[data-campaign-feed="campaign-browser164"]')
+                        # Pause first, then observe two actual animation starts after resume.
+                        pause=store_feed.locator('[data-campaign-pause]')
+                        pause.click()
+                        observe_restarts(store_feed)
+                        pause.click()
+                        assert_cycle(client,3)
+                        pause.click()
+                        assert_paused(client,card,3)
                     # Check the actual marketplace, not just the global API.
                     response=client.goto(base+'/?city=Ubatuba')
                     assert response.status==200,(engine,response.status)
@@ -109,6 +193,66 @@ def main():
                     expect(global_card).to_contain_text('Oferta browser chromium')
                     expect(global_card).not_to_contain_text('Oferta browser webkit')
                     expect(global_card.locator('a')).to_have_attribute('href','/p/campaign-browser164/menu?produto='+str(product)+'#produto-'+str(product))
+                    # Exercise desktop global campaigns and mobile merchant campaigns
+                    # independently, using the same persisted intervals and real rotation.
+                    if uid==owner:
+                        response=client.goto(base+'/p/campaign-browser164/menu')
+                        assert response.status==200,response.status
+                        test_feed=client.locator('[data-campaign-feed="campaign-browser164"]')
+                        test_store=store
+                    else:
+                        test_feed=global_feed
+                        test_store=None
+                    test_card=test_feed.locator('.nu-campaign')
+                    test_title='Oferta browser '+engine
+                    key=items[0]['campaign_key']
+                    expect(test_card).to_contain_text(test_title)
+                    for seconds in (3,5,8,10):
+                        if seconds!=3:
+                            with app.db() as c:
+                                c.execute('UPDATE animated_campaigns164 SET duration=? WHERE campaign_key=?',(seconds,key))
+                            assert public.request.get(base+feed).json()['items'][0]['duration']==seconds
+                            client.reload()
+                            expect(test_card).to_contain_text(test_title)
+                        pause=test_feed.locator('[data-campaign-pause]')
+                        pause.click()
+                        observe_restarts(test_feed)
+                        pause.click()
+                        assert_cycle(client,seconds)
+                        pause.click()
+                        assert_paused(client,test_card,seconds)
+                    with app.db() as c:
+                        c.execute('UPDATE animated_campaigns164 SET duration=3 WHERE campaign_key=?',(key,))
+                    # Verify automatic A -> B -> A rotation, pause and resume in both scopes.
+                    import nowup_campaigns164 as campaigns
+                    with app.db() as c:
+                        second=campaigns.duplicate(c,key,uid,test_store)
+                        c.execute("UPDATE animated_campaigns164 SET title='Segunda oferta browser',status='published',duration=3 WHERE campaign_key=?", (second,))
+                    try:
+                        ordered=public.request.get(base+feed).json()['items']
+                        assert len(ordered)==2,ordered
+                        first_title,second_title=[item['title'] for item in ordered]
+                        client.reload()
+                        heading=test_card.locator('.nu-campaign__title')
+                        expect(heading).to_have_text(first_title)
+                        expect(heading).to_have_text(second_title,timeout=6000)
+                        expect(heading).to_have_text(first_title,timeout=6000)
+                        test_feed.locator('[data-campaign-pause]').click()
+                        stopped=heading.inner_text()
+                        assert_paused(client,test_card,3)
+                        expect(heading).to_have_text(stopped)
+                        test_feed.locator('[data-campaign-pause]').click()
+                        other=second_title if stopped==first_title else first_title
+                        expect(heading).to_have_text(other,timeout=6000)
+                    finally:
+                        with app.db() as c:
+                            campaigns.delete(c,second,uid,test_store)
+                    client.reload()
+                    expect(test_card.locator('.nu-campaign__title')).to_have_text(test_title)
+                    if uid==owner:
+                        response=client.goto(base+'/?city=Ubatuba')
+                        assert response.status==200,response.status
+                        expect(global_card).to_contain_text('Oferta browser chromium')
                     expect(client.locator('link[rel=manifest]')).to_have_attribute('href', '/static/nowup.webmanifest?v=196')
                     manifest=public.request.get(base+'/static/nowup.webmanifest').json()
                     assert manifest['display']=='standalone',manifest

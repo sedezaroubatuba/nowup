@@ -43,7 +43,7 @@ def editor(request, admin):
         editing = next((row for row in rows if row['campaign_key'] == key), None)
         if key and not editing:
             raise HTTPException(404, 'Campanha não encontrada')
-        query = 'SELECT id,name FROM products WHERE available=1'
+        query = 'SELECT id,name,price_cents FROM products WHERE available=1'
         if store is not None:
             products = conn.execute(query + ' AND professional_id=? ORDER BY name', (store,)).fetchall()
         else:
@@ -59,8 +59,12 @@ def editor(request, admin):
             if eligible:
                 marks = ','.join('?' for _ in eligible)
                 products = conn.execute(
-                    f"SELECT pr.id, pr.name || ' — ' || p.display_name AS name FROM products pr JOIN professionals p ON p.id=pr.professional_id WHERE pr.available=1 AND p.id IN ({marks}) ORDER BY p.display_name,pr.name",
+                    f"SELECT pr.id, pr.name || ' — ' || p.display_name AS name, pr.name AS product_name, pr.price_cents FROM products pr JOIN professionals p ON p.id=pr.professional_id WHERE pr.available=1 AND p.id IN ({marks}) ORDER BY p.display_name,pr.name",
                     tuple(sorted(eligible))).fetchall()
+    if editing:
+        for field in ('starts_at', 'ends_at'):
+            if editing[field]:
+                editing[field] = core.datetime.fromisoformat(editing[field]).astimezone(core.BR_TZ).strftime('%Y-%m-%dT%H:%M')
     return G['templates'].TemplateResponse('campaigns164.html', G['context'](
         request, campaigns=rows, editing=editing, products=products, campaign_path=base(admin),
         campaign_admin=admin, campaign_backgrounds=sorted(core.BACKGROUNDS),
@@ -75,7 +79,7 @@ def merchant_editor(request: Request):
     return editor(request, False)
 
 def save_worker(request, form, admin):
-    from nowup_hardening308 import retire_photos
+    from nowup_hardening308 import retire_photos, save_photo
     created = None
     old_photo = None
     try:
@@ -91,7 +95,7 @@ def save_worker(request, form, admin):
             if getattr(upload, 'filename', None):
                 if form.get('photo_confirmed') != '1':
                     raise core.InvalidCampaign('Confirme a prévia da foto antes de salvar')
-                created = G['save_image'](upload)
+                created = save_photo(upload, G['UPLOAD_DIR'], preserve_alpha=True)
             core.save(conn, uid, store, form, photo=created, key=key)
     except (core.CampaignForbidden, core.InvalidCampaign) as exc:
         if created:

@@ -49,3 +49,12 @@
 
 .nu-campaign__link{display:block;width:max-content;max-width:100%;margin-top:8px;padding:5px 10px;border-radius:8px;background:#fff;color:#301456!important;text-decoration:none;font-size:14px;font-weight:750;text-shadow:none}
 .nu-campaign__link:focus-visible{outline:3px solid #ffdb25;outline-offset:2px}
+
+/* Readable contrast independent of storefront heading styles. */
+.nu-campaign .nu-campaign__title,.nu-campaign .nu-campaign__label,.nu-campaign .nu-campaign__old{color:#fff!important;text-shadow:0 2px 5px #000,0 0 3px #000}
+.nu-campaign[data-bg="08"] .nu-campaign__title,.nu-campaign[data-bg="08"] .nu-campaign__label,.nu-campaign[data-bg="08"] .nu-campaign__old,.nu-campaign[data-bg="17"] .nu-campaign__title,.nu-campaign[data-bg="17"] .nu-campaign__label,.nu-campaign[data-bg="17"] .nu-campaign__old{color:#321600!important;text-shadow:0 1px 2px #fff8}
+.nu-campaign{grid-template-columns:minmax(0,45fr) minmax(0,55fr);max-width:100%;gap:8px}
+.nu-campaign__image{min-width:0;min-height:0;max-width:100%;background:transparent!important}
+.nu-campaign__price{box-sizing:border-box;overflow-wrap:anywhere;color:#330e05!important}
+.nu164-gallery .nu-campaign{min-height:64px!important;min-width:0;padding:4px;white-space:normal;overflow-wrap:anywhere}
+@media(max-width:600px){.nu164-preview .nu-campaign{min-height:0;aspect-ratio:16/10}.nu164-editor .nu164-fields,.nu164-editor .nu164-gallery{width:100%;min-width:0}.nu164-editor .nu164-fields input,.nu164-editor .nu164-fields select{width:100%;min-width:0;max-width:100%;box-sizing:border-box}.nu164-editor .nu164-gallery button{width:100%}}

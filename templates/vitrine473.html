@@ -121,7 +121,7 @@
 {% set section_store=section_stores[0] if section_stores|length==1 else '' %}
 {% set section_href=('/p/' ~ (section_store|urlencode) ~ '/menu' ~ (('?secao=' ~ key) if not key.startswith('extra-') else '')) if section_store else '#nu510-stores' %}
 <header class="vitrine-shelf-heading"><h2>{{title}}</h2><a href="{{section_href}}">{{'Ver mais na loja' if section_store else 'Escolher loja'}} ›</a></header>
-{% if key=='promocoes' and not selected_store and not q %}<link rel="stylesheet" href="/static/campaigns-animated.css?v=164c"><section class="nu164-feed" data-campaign-feed="global" data-campaign-scope="global" hidden aria-label="Campanhas da NowUp"><div data-campaign-slot></div><div class="nu164-feed-controls"><button type="button" data-campaign-pause>Pausar</button><button type="button" data-campaign-next>Próxima oferta</button></div></section><script defer src="/static/campaigns-public164.js?v=164c"></script>{% endif %}
+{% if key=='promocoes' and not selected_store and not q %}<link rel="stylesheet" href="/static/campaigns-animated.css?v=165alpha"><section class="nu164-feed" data-campaign-feed="global" data-campaign-scope="global" hidden aria-label="Campanhas da NowUp"><div data-campaign-slot></div><div class="nu164-feed-controls"><button type="button" data-campaign-pause>Pausar</button><button type="button" data-campaign-next>Próxima oferta</button></div></section><script defer src="/static/campaigns-public164.js?v=166loop"></script>{% endif %}
 <div class="vitrine-products" data-nu494-scroll data-page-size="4">
 {% for item in items[:10] %}
 <article>
@@ -140,5 +140,5 @@
 </div><div class="nu494-dots" aria-label="Páginas de {{title}}"></div></section>
 {% endfor %}
 {% endif %}
-{% if (not showcase_store or not offers) and not selected_store and not q %}<link rel="stylesheet" href="/static/campaigns-animated.css?v=164c"><section class="nu164-feed" data-campaign-feed="global" data-campaign-scope="global" hidden aria-label="Campanhas da NowUp"><div data-campaign-slot></div><div class="nu164-feed-controls"><button type="button" data-campaign-pause>Pausar</button><button type="button" data-campaign-next>Próxima oferta</button></div></section><script defer src="/static/campaigns-public164.js?v=164c"></script>{% endif %}
+{% if (not showcase_store or not offers) and not selected_store and not q %}<link rel="stylesheet" href="/static/campaigns-animated.css?v=165alpha"><section class="nu164-feed" data-campaign-feed="global" data-campaign-scope="global" hidden aria-label="Campanhas da NowUp"><div data-campaign-slot></div><div class="nu164-feed-controls"><button type="button" data-campaign-pause>Pausar</button><button type="button" data-campaign-next>Próxima oferta</button></div></section><script defer src="/static/campaigns-public164.js?v=166loop"></script>{% endif %}
 </div>
