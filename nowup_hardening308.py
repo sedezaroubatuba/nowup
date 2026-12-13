@@ -52,7 +52,11 @@ def save_photo(upload,directory,limit=5*1024*1024,*,preserve_alpha=False):
             image=ImageOps.exif_transpose(source).convert('RGBA' if alpha else 'RGB');image.thumbnail((1600,1600))
         # Re-encoding strips EXIF/location data. A partial write never becomes public.
         output=io.BytesIO()
-        if alpha:image.save(output,'PNG',optimize=True)
+        if alpha:
+            # RGBA already contains all transparency; do not carry arbitrary
+            # source metadata (including embedded ICC payloads) into public PNGs.
+            image.info.clear()
+            image.save(output,'PNG',optimize=True)
         else:image.save(output,'JPEG',quality=86,optimize=True)
     except (OSError,ValueError,Image.DecompressionBombError):raise HTTPException(400,'Arquivo não é uma imagem válida ou excede a resolução permitida')
     directory=Path(directory);name=secrets.token_hex(16)+('.png' if alpha else '.jpg');temporary=directory/('.'+name+'.tmp')
