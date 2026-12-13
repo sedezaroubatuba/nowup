@@ -6,16 +6,6 @@
 <script defer src="/static/cart-bag366.js?v=366"></script>
 <script defer src="/static/vitrine473.js?v=535"></script>
 <div class="vitrine-home container" data-vitrine data-primary-store="{{showcase_store.slug if showcase_store else ''}}" data-owner-store="{{showcase_store.slug if showcase_store and user and user.id==showcase_store.user_id else ''}}" data-customer="{{user.id if user and user.role=='customer' else ''}}">
-{% if not selected_store and not q %}
-<link rel="stylesheet" href="/static/campaigns-animated.css?v=168banner">
-<section class="nu164-feed nu167-mobile-feed" data-campaign-feed="merchant-home" data-campaign-scope="merchant-home" data-campaign-stores="{{menu_stores|map(attribute='slug')|join(',')}}" hidden aria-label="Ofertas e campanhas das lojas">
-<script type="application/json" data-auto-promos>[{% for item in showcase_groups.get('promocoes',('Promoções',[]))[1] if item.image_filename and item.promo and not item.sold_by_weight370 and item.promo_cover167 in ['01','02','03','04','05','06','07','08','09','10','11','12','13','14','15','16','17','18','19','20'] %}{{ {'campaign_key':'auto-' ~ item.id,'product_id':item.id,'product_store_slug':item.store_slug,'title':item.name,'label':'OFERTA · ' ~ item.store_name,'photo':item.image_filename,'price_cents':item.price,'old_cents':item.price_cents,'background':item.promo_cover167|default('02'),'motion':'slide','duration':5,'automatic':true}|tojson }}{% if not loop.last %},{% endif %}{% endfor %}]</script>
-<div data-campaign-slot></div><div class="nu164-feed-controls"><button type="button" data-campaign-pause>Pausar</button><button type="button" data-campaign-next>Próxima oferta</button></div></section>
-<script defer src="/static/campaigns-public164.js?v=169covers"></script>
-{% endif %}
-{% if not selected_store and not q %}
-<section class="nu164-feed" data-campaign-feed="global" data-campaign-scope="global" hidden aria-label="Campanhas exclusivas NowUp"><div data-campaign-slot></div><div class="nu164-feed-controls"><button type="button" data-campaign-pause>Pausar</button><button type="button" data-campaign-next>Próxima campanha</button></div></section>
-{% endif %}
 {% if showcase_store %}
 {% set multi=(marketplace_stores|length + (mini_showcase|default([])|length)) > 1 %}
 {% set menu='/p/' ~ (showcase_store.slug|urlencode) ~ '/menu' %}
@@ -131,9 +121,9 @@
 {% set section_store=section_stores[0] if section_stores|length==1 else '' %}
 {% set section_href=('/p/' ~ (section_store|urlencode) ~ '/menu' ~ (('?secao=' ~ key) if not key.startswith('extra-') else '')) if section_store else '#nu510-stores' %}
 <header class="vitrine-shelf-heading"><h2>{{title}}</h2><a href="{{section_href}}">{{'Ver mais na loja' if section_store else 'Escolher loja'}} ›</a></header>
-
+{% if key=='promocoes' and not selected_store and not q %}<link rel="stylesheet" href="/static/campaigns-animated.css?v=168banner"><section class="nu164-feed" data-campaign-feed="global" data-campaign-scope="global" hidden aria-label="Campanhas da NowUp"><div data-campaign-slot></div><div class="nu164-feed-controls"><button type="button" data-campaign-pause>Pausar</button><button type="button" data-campaign-next>Próxima oferta</button></div></section><script defer src="/static/campaigns-public164.js?v=169covers"></script>{% endif %}
 <div class="vitrine-products" data-nu494-scroll data-page-size="4">
-{% for item in (items if key=='promocoes' else items[:10]) %}
+{% for item in items[:10] %}
 <article>
 <div class="vitrine-product-card">
 <a class="vitrine-product-detail" href="/p/{{item.store_slug|urlencode}}/menu?produto={{item.id}}#produto-{{item.id}}">
@@ -150,5 +140,5 @@
 </div><div class="nu494-dots" aria-label="Páginas de {{title}}"></div></section>
 {% endfor %}
 {% endif %}
-
+{% if (not showcase_store or not offers) and not selected_store and not q %}<link rel="stylesheet" href="/static/campaigns-animated.css?v=168banner"><section class="nu164-feed" data-campaign-feed="global" data-campaign-scope="global" hidden aria-label="Campanhas da NowUp"><div data-campaign-slot></div><div class="nu164-feed-controls"><button type="button" data-campaign-pause>Pausar</button><button type="button" data-campaign-next>Próxima oferta</button></div></section><script defer src="/static/campaigns-public164.js?v=169covers"></script>{% endif %}
 </div>
