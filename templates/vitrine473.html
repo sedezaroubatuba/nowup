@@ -133,7 +133,7 @@
 <header class="vitrine-shelf-heading"><h2>{{title}}</h2><a href="{{section_href}}">{{'Ver mais na loja' if section_store else 'Escolher loja'}} ›</a></header>
 
 <div class="vitrine-products" data-nu494-scroll data-page-size="4">
-{% for item in items[:10] %}
+{% for item in (items if key=='promocoes' else items[:10]) %}
 <article>
 <div class="vitrine-product-card">
 <a class="vitrine-product-detail" href="/p/{{item.store_slug|urlencode}}/menu?produto={{item.id}}#produto-{{item.id}}">
