@@ -168,6 +168,12 @@ def promotion_products169(conn, store_id):
     for key in ("promocoes","combos"):
         for item in groups.get(key,("",[]))[1]:
             unique.setdefault(item["id"],item)
+    if unique:
+        settings=conn.execute("""SELECT a.* FROM promo_art_settings169 a
+            JOIN products p ON p.id=a.product_id WHERE p.professional_id=?""",(store_id,)).fetchall()
+        for row in settings:
+            if row['product_id'] in unique:
+                unique[row['product_id']]['art_settings']=dict(row)
     return store,list(unique.values())
 
 @router.get('/painel/promocoes-combos')
@@ -179,14 +185,27 @@ def merchant_promotions169(request: Request, produto: int = 0, salvo: int = 0):
         if produto and selected is None:
             raise HTTPException(404,'Promoção ou combo não encontrado')
     return G['templates'].TemplateResponse('promocoes_combos169.html',G['context'](
-        request,offers=offers,selected=selected,backgrounds=sorted(core.BACKGROUNDS),saved=bool(salvo)))
+        request,offers=offers,selected=selected,backgrounds=sorted(core.BACKGROUNDS),motions=sorted(core.MOTIONS),durations=sorted(core.DURATIONS),saved=bool(salvo)))
 
 @router.post('/painel/promocoes-combos/{product_id}/capa')
 async def merchant_promotion_cover169(request: Request, product_id: int):
     form=await request.form()
-    return await run_in_threadpool(save_promotion_cover169,request,product_id,str(form.get('cover','')))
+    return await run_in_threadpool(save_promotion_cover169,request,product_id,str(form.get('cover','')),form)
 
-def save_promotion_cover169(request,product_id,cover):
+def save_promotion_cover169(request,product_id,cover,form=None):
+    form=form or {}
+    motion=str(form.get('motion','slide'))
+    try:
+        duration=int(form.get('duration',5))
+        zoom=int(form.get('zoom',90))
+        x=int(form.get('x',0))
+        y=int(form.get('y',0))
+        cutout=int(form.get('cutout',1))
+        enhance=int(form.get('enhance',0))
+    except (ValueError,TypeError):
+        raise HTTPException(400,'Ajustes de arte inválidos')
+    if motion not in core.MOTIONS or duration not in core.DURATIONS or not (50<=zoom<=180 and -50<=x<=50 and -50<=y<=50 and cutout in (0,1) and enhance in (0,1)):
+        raise HTTPException(400,'Ajustes de arte inválidos')
     if cover != '' and cover not in core.BACKGROUNDS:
         raise HTTPException(400,'Capa inválida')
     with closing(G['db']()) as conn, conn:
@@ -196,6 +215,13 @@ def save_promotion_cover169(request,product_id,cover):
             raise HTTPException(404,'Promoção ou combo não encontrado')
         conn.execute('UPDATE products SET promo_cover167=? WHERE id=? AND professional_id=?',
                      (cover,product_id,store_id))
+        if cover:
+            conn.execute("""INSERT INTO promo_art_settings169(product_id,motion,duration,zoom,x,y,cutout,enhance)
+                VALUES(?,?,?,?,?,?,?,?) ON CONFLICT(product_id) DO UPDATE SET
+                motion=excluded.motion,duration=excluded.duration,zoom=excluded.zoom,x=excluded.x,y=excluded.y,
+                cutout=excluded.cutout,enhance=excluded.enhance""",(product_id,motion,duration,zoom,x,y,cutout,enhance))
+        else:
+            conn.execute('DELETE FROM promo_art_settings169 WHERE product_id=?',(product_id,))
     return RedirectResponse('/painel/campanhas-animadas#ofertas-ativas',303)
 
 def automatic_offers(conn, store_id):
@@ -210,10 +236,11 @@ def automatic_offers(conn, store_id):
         cover=item.get("promo_cover167")
         if cover not in core.BACKGROUNDS:
             continue
+        art=item.get("art_settings") or {}
         result.append(dict(campaign_key="auto-"+str(item["id"]),product_id=item["id"],
             product_store_slug=store["slug"],title=item["name"],label=("COMBO" if item.get("is_combo256") else "OFERTA")+" · "+store["display_name"],
             photo=item["image_filename"],price_cents=item["price"],old_cents=item["price_cents"] if item["price_cents"]>item["price"] else None,
-            background=cover,motion="slide",duration=5,automatic=True,kind="product"))
+            background=cover,motion=art.get("motion","slide"),duration=art.get("duration",5),zoom=art.get("zoom",90),x=art.get("x",0),y=art.get("y",0),cutout=art.get("cutout",1),enhance=art.get("enhance",0),automatic=True,kind="product"))
     return result
 
 def store_presentation(conn, store_id):
