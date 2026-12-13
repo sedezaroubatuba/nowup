@@ -62,4 +62,6 @@
 /* The NowUp home showcase is exclusive to phone-sized screens. */
 @media(min-width:760px){.nu167-mobile-feed{display:none!important}}
 .nu167-mobile-feed{padding:0;margin:8px auto 14px}
-@media(max-width:759px){.nu167-mobile-feed:not([hidden])~.nu512-promo-heading,.nu167-mobile-feed:not([hidden])~.nu494-hero-track.nu512-horizontal-track,.nu167-mobile-feed:not([hidden])~.nu494-hero-track.nu512-horizontal-track+.nu494-dots{display:none}}
+
+
+.nu-campaign[data-kind="banner"] .nu-campaign__old,.nu-campaign[data-kind="banner"] .nu-campaign__price{display:none!important}
