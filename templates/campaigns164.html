@@ -22,18 +22,20 @@
 <main class="nu164-editor">
 <a href="{{ '/admin/super' if campaign_admin else '/painel' }}">← Voltar ao painel</a>
 <h1>Campanhas animadas</h1>
-<p>{{ 'Campanhas da plataforma na aba Promoções.' if campaign_admin else 'Campanhas exclusivas da sua loja.' }} O preço informado é publicitário e não altera o preço no checkout.</p>
+<p>{{ 'Campanhas exclusivas do Super ADM, separadas das ofertas automáticas dos lojistas.' if campaign_admin else 'Banners, eventos e ofertas da sua loja, separados do desconto cadastrado no produto.' }} O preço informado é publicitário e não altera o preço no checkout.</p>
 {% set e=editing or {} %}
 <form method="post" action="{{campaign_path}}/salvar" enctype="multipart/form-data" data-campaign-editor>
 <input type="hidden" name="key" value="{{e.campaign_key or ''}}">
 <input type="hidden" name="background" data-field="background" value="{{e.background or '01'}}">
 <input type="hidden" name="photo_confirmed" data-confirmed value="0">
 <div class="nu164-fields">
-<label>Nome do produto<input name="title" data-field="title" maxlength="100" required value="{{e.title or ''}}"></label>
+<label>Tipo de campanha<select name="kind" data-kind><option value="product" {% if e.kind!='banner' %}selected{% endif %}>Oferta de produto</option><option value="banner" {% if e.kind=='banner' %}selected{% endif %}>Banner, evento ou aviso</option></select></label>
+<label>Título da campanha<input name="title" data-field="title" maxlength="100" required value="{{e.title or ''}}"></label>
 <label>Chamada<input name="label" data-field="label" maxlength="60" required value="{{e.label or 'OFERTA'}}"></label>
-<label>Preço (R$)<input name="price" data-field="price" inputmode="decimal" required value="{{'%.2f'|format(e.price_cents/100) if e.price_cents else ''}}"></label>
-<label>Preço anterior (opcional)<input name="old" data-field="old" inputmode="decimal" value="{{'%.2f'|format(e.old_cents/100) if e.old_cents else ''}}"></label>
-{% if products %}<label>Vincular produto da loja<select name="product_id"><option value="">Sem vínculo</option>{% for p in products %}<option data-title="{{p.product_name|default(p.name)}}" data-price="{{'%.2f'|format(p.price_cents/100) if p.price_cents else ''}}" value="{{p.id}}" {% if e.product_id==p.id %}selected{% endif %}>{{p.name}}</option>{% endfor %}</select></label>{% endif %}
+<label data-product-field>Preço (R$)<input name="price" data-field="price" inputmode="decimal" required value="{{'%.2f'|format(e.price_cents/100) if e.price_cents else ''}}"></label>
+<label data-product-field>Preço anterior (opcional)<input name="old" data-field="old" inputmode="decimal" value="{{'%.2f'|format(e.old_cents/100) if e.old_cents else ''}}"></label>
+{% if products %}<label data-product-field>Vincular produto da loja<select name="product_id"><option value="">Sem vínculo</option>{% for p in products %}<option data-title="{{p.product_name|default(p.name)}}" data-price="{{'%.2f'|format(p.price_cents/100) if p.price_cents else ''}}" value="{{p.id}}" {% if e.product_id==p.id %}selected{% endif %}>{{p.name}}</option>{% endfor %}</select></label>{% endif %}
+<label>Link interno (opcional)<input name="target" maxlength="500" value="{{e.target or ''}}" placeholder="/p/sua-loja/menu?secao=promocoes"></label>
 <label>Movimento<select name="motion" data-field="motion">{% for m in campaign_motions %}<option value="{{m}}" {% if e.motion==m %}selected{% endif %}>{{ {'slide':'Deslizar','zoom':'Zoom','rotate':'Girar','light':'Luz','rise':'Subir'}[m] }}</option>{% endfor %}</select></label>
 <label>Duração<select name="duration">{% for d in campaign_durations %}<option value="{{d}}" {% if (e.duration or 5)==d %}selected{% endif %}>{{d}} segundos</option>{% endfor %}</select></label>
 <label>Situação<select name="status">{% for s,n in [('draft','Rascunho'),('published','Publicada'),('paused','Pausada')] %}<option value="{{s}}" {% if e.status==s %}selected{% endif %}>{{n}}</option>{% endfor %}</select></label>
@@ -41,7 +43,7 @@
 <label>Fim (Brasília; vazio = sem término)<input type="datetime-local" name="ends_at" value="{{e.ends_at or ''}}"></label>
 </div>
 <h2>Escolha o fundo</h2><div data-gallery class="nu164-gallery"></div>
-<label>Foto do produto<input type="file" name="photo" data-field="photo" data-simple-upload accept="image/jpeg,image/png,image/webp" {% if not editing %}required{% endif %}></label>
+<label>Foto do produto ou arte do banner<input type="file" name="photo" data-field="photo" data-simple-upload accept="image/jpeg,image/png,image/webp" {% if not editing %}required{% endif %}></label>
 <div data-photo-controls hidden>
 <label>Zoom <input type="range" data-zoom min=".5" max="3" step=".05" value="1"></label>
 <label>Posição horizontal <input type="range" data-x min="-100" max="100" value="0"></label>
@@ -61,5 +63,5 @@
 <form method="post" action="{{campaign_path}}/{{c.campaign_key}}/duplicar"><button>Duplicar</button></form>
 <form method="post" action="{{campaign_path}}/{{c.campaign_key}}/excluir" onsubmit="return confirm('Excluir esta campanha?')"><button>Excluir</button></form></div>{% else %}<p>Nenhuma campanha cadastrada.</p>{% endfor %}</div>
 </main>
-<script defer src="/static/campaigns-editor.js?v=166loop"></script>
+<script defer src="/static/campaigns-editor.js?v=168banner"></script>
 {% endblock %}
