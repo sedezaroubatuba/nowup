@@ -93,7 +93,9 @@ class RouteTests(unittest.TestCase):
         stream=io.BytesIO()
         im=Image.new('RGBA',(20,20),(0,0,0,0))
         im.putpixel((10,10),(255,0,0,255))
-        im.save(stream,'PNG')
+        exif = Image.Exif()
+        exif[315] = 'private test author'
+        im.save(stream,'PNG',exif=exif,icc_profile=b'private test metadata')
         response=self.client.post(self.path+'/salvar',data=self.data,files={'photo':('test.png',stream.getvalue(),'image/png')},headers=self.headers(2),follow_redirects=False)
         self.assertEqual(response.status_code,303)
         photo=self.feed()[0]['photo']
@@ -102,6 +104,8 @@ class RouteTests(unittest.TestCase):
             self.assertEqual(saved.mode,'RGBA')
             self.assertEqual(saved.getpixel((0,0))[3],0)
             self.assertEqual(saved.getpixel((10,10)),(255,0,0,255))
+            self.assertFalse(saved.getexif())
+            self.assertNotIn('icc_profile', saved.info)
 
     def test_csrf_plan_crop_product(self):
         for uid in (1,4,5):
