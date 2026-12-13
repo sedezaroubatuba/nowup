@@ -102,17 +102,17 @@ def main():
                         expect(offer_row).to_contain_text('11,90')
                         expect(offer_row).to_contain_text('Sem capa automática')
                         presentation=base+'/api/loja/campaign-browser164/apresentacao'
-                        assert str(promo_product) not in [str(x.get('product_id')) for x in page.request.get(presentation).json()], 'unselected cover published'
+                        assert str(promo_product) not in [str(x.get('product_id')) for x in page.request.get(presentation).json()['items']], 'unselected cover published'
                         offer_row.get_by_text('Editar capa').click()
                         page.locator('input[name=cover][value="02"]').check()
                         page.get_by_role('button',name='Salvar e publicar capa').click()
                         expect(page.locator('.nu164-row').filter(has_text='Promocao antiga de teste')).to_contain_text('Capa selecionada')
-                        active=page.request.get(presentation).json()
+                        active=page.request.get(presentation).json()['items']
                         assert any(x.get('product_id')==promo_product and x.get('price_cents')==1190 for x in active),active
                         page.locator('.nu164-row').filter(has_text='Promocao antiga de teste').get_by_text('Editar capa').click()
                         page.get_by_role('button',name='Retirar capa do topo (manter promoção)').click()
                         expect(page.locator('.nu164-row').filter(has_text='Promocao antiga de teste')).to_contain_text('Sem capa automática')
-                        assert not any(x.get('product_id')==promo_product for x in page.request.get(presentation).json())
+                        assert not any(x.get('product_id')==promo_product for x in page.request.get(presentation).json()['items'])
                     form=page.locator('[data-campaign-editor]')
                     expect(form.locator('[data-gallery] button')).to_have_count(20)
                     expect(form.locator('[name=motion] option')).to_have_count(5)
