@@ -212,6 +212,11 @@ def campaign_target(conn, value, store_id, now):
         u = urlsplit(value)
     except ValueError:
         raise InvalidCampaign("Link inválido") from None
+    if u.scheme=="https" and u.netloc.lower() in ("nowupbrasil.com","www.nowupbrasil.com"):
+        value=u.path or "/"
+        if u.query: value+="?"+u.query
+        if u.fragment: value+="#"+u.fragment
+        u=urlsplit(value)
     if u.scheme or u.netloc or not value.startswith("/") or value.startswith("//") or "%" in u.path:
         raise InvalidCampaign("Use somente um link interno do NowUp")
     match = re.fullmatch(r"/p/([a-zA-Z0-9_-]+)(?:/menu)?/?",u.path)
