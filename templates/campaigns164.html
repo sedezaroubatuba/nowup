@@ -1,7 +1,7 @@
 {% extends 'base.html' %}
 {% block title %}Campanhas animadas | NowUp{% endblock %}
 {% block content %}
-<link rel="stylesheet" href="/static/campaigns-animated.css?v=165alpha">
+<link rel="stylesheet" href="/static/campaigns-animated.css?v=168banner">
 <style>
 .nu164-editor{width:100%;min-width:0;max-width:960px;margin:20px auto;padding:12px;box-sizing:border-box;overflow-wrap:anywhere}
 .nu164-editor form,.nu164-editor form>*{min-width:0;max-width:100%}
@@ -32,7 +32,7 @@
 <label>Tipo de campanha<select name="kind" data-kind><option value="product" {% if e.kind!='banner' %}selected{% endif %}>Oferta de produto</option><option value="banner" {% if e.kind=='banner' %}selected{% endif %}>Banner, evento ou aviso</option></select></label>
 <label>Título da campanha<input name="title" data-field="title" maxlength="100" required value="{{e.title or ''}}"></label>
 <label>Chamada<input name="label" data-field="label" maxlength="60" required value="{{e.label or 'OFERTA'}}"></label>
-<label data-product-field>Preço (R$)<input name="price" data-field="price" inputmode="decimal" required value="{{'%.2f'|format(e.price_cents/100) if e.price_cents else ''}}"></label>
+<label data-product-field>Preço (R$)<input name="price" data-field="price" inputmode="decimal" required value="{{'%.2f'|format(e.price_cents/100) if e.price_cents and e.kind!='banner' else ''}}"></label>
 <label data-product-field>Preço anterior (opcional)<input name="old" data-field="old" inputmode="decimal" value="{{'%.2f'|format(e.old_cents/100) if e.old_cents else ''}}"></label>
 {% if products %}<label data-product-field>Vincular produto da loja<select name="product_id"><option value="">Sem vínculo</option>{% for p in products %}<option data-title="{{p.product_name|default(p.name)}}" data-price="{{'%.2f'|format(p.price_cents/100) if p.price_cents else ''}}" value="{{p.id}}" {% if e.product_id==p.id %}selected{% endif %}>{{p.name}}</option>{% endfor %}</select></label>{% endif %}
 <label>Link interno (opcional)<input name="target" maxlength="500" value="{{e.target or ''}}" placeholder="/p/sua-loja/menu?secao=promocoes"></label>
