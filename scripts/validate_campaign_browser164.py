@@ -83,6 +83,7 @@ def main():
             sample.paste('blue',(30,20,130,80))
             sample.paste('white',(75,45,85,55))
             sample.save(img,'PNG')
+            sample.save(Path(directory)/'uploads'/'test-offer.png','PNG')
             transparent=io.BytesIO()
             original=Image.new('RGBA',(160,100),(0,0,0,0))
             original.paste((255,255,255,255),(30,20,130,80))
@@ -109,6 +110,60 @@ def main():
                         expect(page.locator('.nu164-row').filter(has_text='Promocao antiga de teste')).to_contain_text('Capa selecionada')
                         active=page.request.get(presentation).json()['items']
                         assert any(x.get('product_id')==promo_product and x.get('price_cents')==1190 for x in active),active
+                        # Verify real rendered product, including background removal, while
+                        # keeping the original product photograph unchanged on disk.
+                        visitor=browser.new_context(viewport=viewport)
+                        try:
+                            shop=visitor.new_page()
+                            assert shop.goto(base+'/p/campaign-browser164/menu').status==200
+                            shop_feed=shop.locator('[data-campaign-feed="campaign-browser164"]')
+                            offer_card=shop_feed.locator('.nu-campaign')
+                            expect(offer_card).to_contain_text('Promocao antiga de teste')
+                            expect(offer_card).to_have_attribute('data-bg','02')
+                            expect(offer_card.locator('.nu-campaign__price')).to_contain_text('11,90')
+                            picture=offer_card.locator('img')
+                            picture.evaluate("""img => new Promise((resolve,reject) => {
+                                const deadline=performance.now()+8000;
+                                function check(){
+                                    if(img.src.startsWith('data:image/png') && img.complete && img.naturalWidth) return resolve(true);
+                                    if(performance.now()>deadline) return reject(new Error('Automatic cutout not rendered'));
+                                    requestAnimationFrame(check);
+                                }
+                                check();
+                            })""")
+                            assert picture.evaluate("""img => {
+                                const c=document.createElement('canvas'); c.width=img.naturalWidth; c.height=img.naturalHeight;
+                                const ctx=c.getContext('2d'); ctx.drawImage(img,0,0);
+                                return ctx.getImageData(0,0,1,1).data[3]===0 &&
+                                       Array.from(ctx.getImageData(80,50,1,1).data).join(',')==='255,255,255,255';
+                            }"""), 'White packaging detail was removed'
+                            with Image.open(Path(directory)/'uploads'/'test-offer.png') as original_offer:
+                                assert original_offer.mode=='RGB' and original_offer.getpixel((0,0))==(255,255,255)
+                            assert len([x for x in active if x.get('product_id')==promo_product])==1
+                            home=visitor.new_page()
+                            assert home.goto(base+'/?city=Ubatuba').status==200
+                            merchant_feed=home.locator('[data-campaign-scope=merchant-home]')
+                            expect(merchant_feed.locator('.nu-campaign')).to_contain_text('Promocao antiga de teste')
+                            expect(merchant_feed).to_be_visible()
+                            home.set_viewport_size({'width':1280,'height':800})
+                            expect(merchant_feed).to_be_hidden()
+                            home.set_viewport_size(viewport)
+                            expect(merchant_feed).to_be_visible()
+                            # Prices and eligibility must be read again, not copied from the cover.
+                            with app.db() as c:
+                                c.execute('UPDATE products SET promo_price_cents=1090 WHERE id=?',(promo_product,))
+                            shop.bring_to_front()
+                            shop.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
+                            expect(offer_card.locator('.nu-campaign__price')).to_contain_text('10,90',timeout=35000)
+                            with app.db() as c:
+                                c.execute('UPDATE products SET promo_price_cents=0 WHERE id=?',(promo_product,))
+                            shop.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
+                            expect(shop_feed).to_be_hidden(timeout=35000)
+                            assert not any(x.get('product_id')==promo_product for x in shop.request.get(presentation).json()['items'])
+                        finally:
+                            visitor.close()
+                            with app.db() as c:
+                                c.execute('UPDATE products SET promo_price_cents=1190 WHERE id=?',(promo_product,))
                         page.locator('.nu164-row').filter(has_text='Promocao antiga de teste').get_by_text('Editar capa').click()
                         page.get_by_role('button',name='Retirar capa do topo (manter promoção)').click()
                         expect(page.locator('.nu164-row').filter(has_text='Promocao antiga de teste')).to_contain_text('Sem capa automática')
