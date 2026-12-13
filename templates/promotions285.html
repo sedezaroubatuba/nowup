@@ -8,7 +8,8 @@
 <label data-promo-final285>Preço promocional (R$)<input class="input" name="promo_price" inputmode="decimal" value="{% if current and current.promo_price_cents %}{{'%.2f'|format(current.promo_price_cents/100)|replace('.',',')}}{% endif %}" placeholder="Ex.: 8,50"></label>
 <label data-promo-percent285 hidden>Desconto (%)<input class="input" name="promo_percent" type="number" min="0.01" max="99.99" step="0.01" inputmode="decimal" placeholder="Ex.: 15"></label>
 <div class="nu285-preview" aria-live="polite"><small>Preço promocional</small><strong data-promo-result285>—</strong><del data-promo-original285></del><span data-promo-saving285></span></div>
-<small>O preço com desconto será usado automaticamente no carrinho.</small>
+<label>Capa da apresentação no celular<select class="input" name="promo_cover167">{% for n in range(1,21) %}{% set code='%02d'|format(n) %}<option value="{{code}}" {% if (current.promo_cover167|default('02') if current else '02')==code %}selected{% endif %}>Arte {{code}} — {{['Vermelho','Roxo','Azul elétrico','Laranja','Preto e ouro','Verde','Azul claro','Amarelo','Violeta','Vermelho escuro','Azul profundo','Marrom','Roxo escuro','Laranja e azul','Azul geométrico','Verde escuro','Dourado','Vermelho e ouro','Roxo neon','Preto premium'][n-1]}}</option>{% endfor %}</select></label>
+<small>A oferta aparece automaticamente na apresentação do NowUp no celular, com a foto, o nome e o preço do produto. O preço com desconto será usado automaticamente no carrinho.</small>
 <p data-promo-error285 role="status"></p>
 </div>
 </fieldset>
