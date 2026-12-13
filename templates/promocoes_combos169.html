@@ -1,0 +1,42 @@
+{% extends 'base.html' %}
+{% block title %}Promoções e Combos | NowUp{% endblock %}
+{% block content %}
+<link rel="stylesheet" href="/static/campaigns-animated.css?v=169covers">
+<style>
+.nu169{max-width:840px;margin:18px auto;padding:12px;box-sizing:border-box}
+.nu169-list{display:grid;gap:8px}.nu169-row{display:flex;align-items:center;gap:12px;padding:12px;border:1px solid #ccc;border-radius:12px;text-decoration:none;color:inherit}.nu169-row img{width:58px;height:58px;object-fit:contain}.nu169-row strong{display:block}.nu169-row span:last-child{margin-left:auto}
+.nu169-arts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.nu169-choice{display:block;min-width:0;cursor:pointer}.nu169-choice .nu-campaign{min-height:100px;padding:8px;aspect-ratio:16/10}.nu169-choice .nu-campaign__title{font-size:clamp(12px,3vw,20px)}.nu169-choice .nu-campaign__price{font-size:clamp(13px,3vw,22px)}.nu169-choice:has(input:checked) .nu-campaign{outline:3px solid #6928bd;outline-offset:3px}
+.nu169-choice input:focus-visible{outline:3px solid #6928bd}.nu169 .btn{margin:12px 0}.nu169-choice:not(:has(input:checked)) .nu-campaign *{animation:none!important}
+</style>
+<main class="nu169">
+<a href="/painel">← Voltar ao painel</a>
+<h1>Promoções e Combos</h1>
+<p>As ofertas vêm do cadastro de produtos. Escolha a capa sem alterar o preço, a foto original ou o estoque.</p>
+{% if selected %}
+<a href="/painel/promocoes-combos">← Todas as promoções</a>
+<h2>{{selected.name}}</h2><p>R$ {{'%.2f'|format(selected.price/100)|replace('.',',')}}</p>
+{% if not selected.image_filename %}<p>Cadastre uma foto no produto para que ele apareça na apresentação animada.</p>{% endif %}
+<form method="post" action="/painel/promocoes-combos/{{selected.id}}/capa">
+<fieldset><legend>Escolha uma das 20 capas</legend><div class="nu169-arts">
+{% for bg in backgrounds %}
+<label class="nu169-choice"><input type="radio" name="cover" value="{{bg}}" {% if selected.promo_cover167|default('02')==bg %}checked{% endif %} required> Arte {{bg}}
+<article class="nu-campaign" data-bg="{{bg}}" data-motion="slide" data-running="true">
+{% if selected.image_filename %}<img class="nu-campaign__image" src="/uploads/{{selected.image_filename|urlencode}}" alt="">{% endif %}
+<div class="nu-campaign__copy"><span class="nu-campaign__label">{{'COMBO' if selected.is_combo256 else 'OFERTA'}}</span><h3 class="nu-campaign__title">{{selected.name}}</h3><strong class="nu-campaign__price">R$ {{'%.2f'|format(selected.price/100)|replace('.',',')}}</strong></div>
+</article></label>
+{% endfor %}
+</div></fieldset><button class="btn primary" type="submit">Salvar capa</button>
+</form>
+{% else %}
+<a class="btn soft" href="/painel#produtos-loja">Cadastrar ou editar produtos</a>
+<a class="btn soft" href="/painel#combos-loja">Cadastrar combo</a>
+{% if saved %}<p role="status">Capa salva.</p>{% endif %}
+<div class="nu169-list">{% for p in offers %}
+<a class="nu169-row" href="/painel/promocoes-combos?produto={{p.id}}">
+{% if p.image_filename %}<img src="/uploads/{{p.image_filename|urlencode}}" alt="">{% endif %}
+<div><strong>{{p.name}}</strong><small>{{'Combo' if p.is_combo256 else 'Promoção'}} · R$ {{'%.2f'|format(p.price/100)|replace('.',',')}}</small>{% if not p.image_filename %}<small> · Sem foto</small>{% endif %}</div><span>Editar capa ›</span></a>
+{% else %}<p>Nenhuma promoção ou combo ativo no catálogo.</p>{% endfor %}</div>
+{% endif %}
+<p><a href="/painel/campanhas-animadas">Campanhas, avisos e banners independentes</a></p>
+</main>
+{% endblock %}
