@@ -71,6 +71,7 @@ def main():
                 owner=c.execute("INSERT INTO users(role,name,email,password_hash,email_verified,created_at) VALUES('professional','Browser merchant','merchant164@example.invalid',?,1,?)",(app.hash_password('merchant164-test-password'),app.now_iso())).lastrowid
                 store=c.execute("INSERT INTO professionals(user_id,slug,display_name,city,created_at,plan_active,is_premium,offer_mode,admission_status,blocked,is_demo,plan_granted) VALUES(?,'campaign-browser164','Browser store','Ubatuba',?,'ambos',1,'menu','approved',0,0,1)",(owner,app.now_iso())).lastrowid
                 product=c.execute("INSERT INTO products(professional_id,name,category,price_cents,created_at,updated_at) VALUES(?,'Browser product','Geral',1290,?,?)",(store,app.now_iso(),app.now_iso())).lastrowid
+                promo_product=c.execute("INSERT INTO products(professional_id,name,category,price_cents,promo_price_cents,image_filename,available,created_at,updated_at) VALUES(?,'Promocao antiga de teste','Geral',1590,1190,'test-offer.png',1,?,?)",(store,app.now_iso(),app.now_iso())).lastrowid
                 admin=c.execute("SELECT id FROM users WHERE email='campaign164@example.invalid'").fetchone()[0]
                 tokens={}
                 for uid in (owner,admin):
@@ -96,6 +97,22 @@ def main():
                     page=context.new_page()
                     response=page.goto(base+editor)
                     assert response.status==200,(engine,response.status,page.locator('body').inner_text()[:500])
+                    if engine=='webkit':
+                        offer_row=page.locator('.nu164-row').filter(has_text='Promocao antiga de teste')
+                        expect(offer_row).to_contain_text('11,90')
+                        expect(offer_row).to_contain_text('Sem capa automática')
+                        presentation=base+'/api/loja/campaign-browser164/apresentacao'
+                        assert str(promo_product) not in [str(x.get('product_id')) for x in page.request.get(presentation).json()], 'unselected cover published'
+                        offer_row.get_by_text('Editar capa').click()
+                        page.locator('input[name=cover][value="02"]').check()
+                        page.get_by_role('button',name='Salvar e publicar capa').click()
+                        expect(page.locator('.nu164-row').filter(has_text='Promocao antiga de teste')).to_contain_text('Capa selecionada')
+                        active=page.request.get(presentation).json()
+                        assert any(x.get('product_id')==promo_product and x.get('price_cents')==1190 for x in active),active
+                        page.locator('.nu164-row').filter(has_text='Promocao antiga de teste').get_by_text('Editar capa').click()
+                        page.get_by_role('button',name='Retirar capa do topo (manter promoção)').click()
+                        expect(page.locator('.nu164-row').filter(has_text='Promocao antiga de teste')).to_contain_text('Sem capa automática')
+                        assert not any(x.get('product_id')==promo_product for x in page.request.get(presentation).json())
                     form=page.locator('[data-campaign-editor]')
                     expect(form.locator('[data-gallery] button')).to_have_count(20)
                     expect(form.locator('[name=motion] option')).to_have_count(5)
