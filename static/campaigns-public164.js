@@ -9,7 +9,7 @@ for(const root of document.querySelectorAll('[data-campaign-feed]')){
  let automatic=[];
  try{automatic=JSON.parse(root.querySelector('[data-auto-promos]')?.textContent||'[]');}catch{}
  const slug=root.dataset.campaignFeed;
- const endpoint=root.dataset.campaignScope==='merchant-home'?'/api/vitrine/campanhas-animadas?'+new URLSearchParams({stores:root.dataset.campaignStores||''}):root.dataset.campaignScope==='global'?'/api/campanhas-animadas':'/api/loja/'+encodeURIComponent(slug)+'/campanhas-animadas';
+ const endpoint=root.dataset.campaignScope==='merchant-home'?'/api/vitrine/campanhas-animadas?'+new URLSearchParams({stores:root.dataset.campaignStores||''}):root.dataset.campaignScope==='global'?'/api/campanhas-animadas':'/api/loja/'+encodeURIComponent(slug)+(root.dataset.campaignScope==='store-presentation'?'/apresentacao':'/campanhas-animadas');
  const slot=root.querySelector('[data-campaign-slot]'),pause=root.querySelector('[data-campaign-pause]'),next=root.querySelector('[data-campaign-next]');
  let items=[],index=0,timer=null,paused=reduced.matches;
  const cutouts=new Map();
@@ -20,11 +20,13 @@ for(const root of document.querySelectorAll('[data-campaign-feed]')){
    const w=Math.max(1,Math.round(img.naturalWidth*factor)),h=Math.max(1,Math.round(img.naturalHeight*factor));
    const canvas=document.createElement('canvas');canvas.width=w;canvas.height=h;
    const ctx=canvas.getContext('2d',{willReadFrequently:true});ctx.drawImage(img,0,0,w,h);
-   const pixels=ctx.getImageData(0,0,w,h),d=pixels.data,seen=new Uint8Array(w*h),queue=new Int32Array(w*h);let head=0,tail=0;
+   const pixels=ctx.getImageData(0,0,w,h),d=pixels.data;
+   if(d.some((v,i)=>i%4===3&&v<255))return;
+   const seen=new Uint8Array(w*h),queue=new Int32Array(w*h);let head=0,tail=0;
    function visit(x,y){if(x<0||x>=w||y<0||y>=h)return;const p=y*w+x,i=p*4;if(seen[p])return;seen[p]=1;if(d[i+3]===0||(Math.min(d[i],d[i+1],d[i+2])>=235&&Math.max(d[i],d[i+1],d[i+2])-Math.min(d[i],d[i+1],d[i+2])<=18)){queue[tail++]=p;d[i+3]=0;}}
    for(let x=0;x<w;x++){visit(x,0);visit(x,h-1);}for(let y=0;y<h;y++){visit(0,y);visit(w-1,y);}
    while(head<tail){const p=queue[head++],x=p%w,y=Math.floor(p/w);visit(x-1,y);visit(x+1,y);visit(x,y-1);visit(x,y+1);}
-   if(tail===w*h)return;ctx.putImageData(pixels,0,0);const url=canvas.toDataURL('image/png');cutouts.set(src,url);img.src=url;
+   if(tail===w*h)return;ctx.putImageData(pixels,0,0);const url=canvas.toDataURL('image/png');if(cutouts.size>=32)cutouts.delete(cutouts.keys().next().value);cutouts.set(src,url);img.src=url;
   }catch{}},{once:true});
  }
 
@@ -57,9 +59,8 @@ for(const root of document.querySelectorAll('[data-campaign-feed]')){
    const r=await fetch(endpoint,{cache:'no-store',credentials:'same-origin'});
    const data=r.ok?await r.json():null;
    const fresh=Array.isArray(data?.items)?data.items.filter(c=>/^[A-Za-z0-9_-]{1,100}\.(jpg|jpeg|png|webp)$/.test(c.photo)&&[3,5,8,10].includes(c.duration)&&(c.kind==='banner'||(Number.isInteger(c.price_cents)&&c.price_cents>0))):[];
-   const autoIds=new Set(automatic.map(c=>c.product_id));
-   applyItems([...automatic,...fresh.filter(c=>!autoIds.has(c.product_id))]);
-  }catch{applyItems(automatic);}
+   applyItems(fresh);
+  }catch{applyItems([]);}
   finally{refreshing=false;}
  }
  const interval=setInterval(()=>{if(!root.isConnected){clearInterval(interval);clearTimeout(timer);document.removeEventListener('visibilitychange',visibility);return;}refresh();},30000);
