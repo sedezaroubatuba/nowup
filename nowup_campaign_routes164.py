@@ -157,3 +157,14 @@ def public_store(slug: str):
     with closing(G['db']()) as conn:
         row = conn.execute('SELECT id FROM professionals WHERE slug=?', (slug,)).fetchone()
         return public_response(core.public_list(conn, row['id']) if row else [])
+
+@router.get('/api/vitrine/campanhas-animadas')
+def public_merchant_home(stores: str = ''):
+    slugs=list(dict.fromkeys(s for s in stores.split(',') if s))[:50]
+    items=[]
+    with closing(G['db']()) as conn:
+        for slug in slugs:
+            row=conn.execute('SELECT id FROM professionals WHERE slug=?',(slug,)).fetchone()
+            if row:
+                items.extend(core.public_list(conn,row['id']))
+    return public_response(items[:100])
