@@ -137,13 +137,15 @@ class RouteTests(unittest.TestCase):
         def offers(conn, store_id):
             return {},[dict(id=200 if store_id==20 else 300)]
         with patch.object(routes,'promotion_products169',side_effect=offers):
-            self.assertEqual(self.client.post(path,data={'cover':'09'},headers=self.headers(2),follow_redirects=False).status_code,303)
+            self.assertEqual(self.client.post(path,data={'cover':'35','motion':'rise','duration':'8','zoom':'80','x':'3','y':'-4','cutout':'0','enhance':'1'},headers=self.headers(2),follow_redirects=False).status_code,303)
             self.assertEqual(self.client.post(path,data={'cover':'09'},headers=self.headers(3),follow_redirects=False).status_code,404)
             self.assertEqual(self.client.post(path,data={'cover':'09'},headers=self.headers(5),follow_redirects=False).status_code,403)
+            self.assertEqual(self.client.post(path,data={'cover':'35','duration':'7'},headers=self.headers(2),follow_redirects=False).status_code,400)
             self.assertEqual(self.client.post(path,data={'cover':'99'},headers=self.headers(2),follow_redirects=False).status_code,400)
             self.assertEqual(self.client.post(path,data={'cover':'08'},headers={'x-test-identity':'2','origin':'https://evil.invalid','sec-fetch-site':'cross-site'},follow_redirects=False).status_code,403)
         with self.db() as conn:
-            self.assertEqual(tuple(conn.execute("SELECT promo_cover167,price_cents,name FROM products WHERE id=200").fetchone()),('09',1200,'Produto'))
+            self.assertEqual(tuple(conn.execute("SELECT promo_cover167,price_cents,name FROM products WHERE id=200").fetchone()),('35',1200,'Produto'))
+            self.assertEqual(tuple(conn.execute('SELECT motion,duration,zoom,x,y,cutout,enhance FROM promo_art_settings169 WHERE product_id=200').fetchone()),('rise',8,80,3,-4,0,1))
             self.assertEqual(conn.execute("SELECT promo_cover167 FROM products WHERE id=300").fetchone()[0],'')
         with patch.object(routes,'promotion_products169',side_effect=offers):
             self.assertEqual(self.client.post(path,data={'cover':''},headers=self.headers(2),follow_redirects=False).status_code,303)
