@@ -168,6 +168,10 @@ def promotion_products169(conn, store_id):
     for key in ("promocoes","combos"):
         for item in groups.get(key,("",[]))[1]:
             unique.setdefault(item["id"],item)
+    styles = {row['product_id']:dict(row) for row in conn.execute(
+        'SELECT s.* FROM promotion_style169 s JOIN products p ON p.id=s.product_id WHERE p.professional_id=?', (store_id,))}
+    for item in unique.values():
+        item['promo_style'] = styles.get(item['id'], {})
     return store,list(unique.values())
 
 @router.get('/painel/promocoes-combos')
@@ -184,11 +188,29 @@ def merchant_promotions169(request: Request, produto: int = 0, salvo: int = 0):
 @router.post('/painel/promocoes-combos/{product_id}/capa')
 async def merchant_promotion_cover169(request: Request, product_id: int):
     form=await request.form()
-    return await run_in_threadpool(save_promotion_cover169,request,product_id,str(form.get('cover','')))
+    return await run_in_threadpool(save_promotion_cover169,request,product_id,str(form.get('cover','')),form)
 
-def save_promotion_cover169(request,product_id,cover):
+def promotion_style169(form):
+    try:
+        motion=str(form.get('motion','slide'))
+        duration=int(form.get('duration','5'))
+        zoom=int(form.get('zoom','90'))
+        offset_x=int(form.get('offset_x','0'))
+        offset_y=int(form.get('offset_y','0'))
+        remove_white=int(form.get('remove_white','0'))
+        polish=int(form.get('polish','1'))
+    except (TypeError, ValueError):
+        raise HTTPException(400,'Ajustes de apresentação inválidos')
+    if (motion not in core.MOTIONS or duration not in core.DURATIONS or
+        not 50<=zoom<=150 or not -25<=offset_x<=25 or not -25<=offset_y<=25 or
+        remove_white not in (0,1) or polish not in (0,1)):
+        raise HTTPException(400,'Ajustes de apresentação inválidos')
+    return motion,duration,zoom,offset_x,offset_y,remove_white,polish
+
+def save_promotion_cover169(request,product_id,cover,form=None):
     if cover != '' and cover not in core.BACKGROUNDS:
         raise HTTPException(400,'Capa inválida')
+    style=promotion_style169(form or {}) if cover else None
     with closing(G['db']()) as conn, conn:
         _,store_id=scope(request,conn,False)
         _,offers=promotion_products169(conn,store_id)
@@ -196,6 +218,12 @@ def save_promotion_cover169(request,product_id,cover):
             raise HTTPException(404,'Promoção ou combo não encontrado')
         conn.execute('UPDATE products SET promo_cover167=? WHERE id=? AND professional_id=?',
                      (cover,product_id,store_id))
+        if style:
+            conn.execute("""INSERT INTO promotion_style169(product_id,motion,duration,zoom,offset_x,offset_y,remove_white,polish)
+              VALUES(?,?,?,?,?,?,?,?) ON CONFLICT(product_id) DO UPDATE SET
+              motion=excluded.motion,duration=excluded.duration,zoom=excluded.zoom,
+              offset_x=excluded.offset_x,offset_y=excluded.offset_y,remove_white=excluded.remove_white,polish=excluded.polish""",
+              (product_id,*style))
     return RedirectResponse('/painel/campanhas-animadas#ofertas-ativas',303)
 
 def automatic_offers(conn, store_id):
@@ -210,10 +238,13 @@ def automatic_offers(conn, store_id):
         cover=item.get("promo_cover167")
         if cover not in core.BACKGROUNDS:
             continue
+        style=item.get("promo_style") or {}
         result.append(dict(campaign_key="auto-"+str(item["id"]),product_id=item["id"],
             product_store_slug=store["slug"],title=item["name"],label=("COMBO" if item.get("is_combo256") else "OFERTA")+" · "+store["display_name"],
             photo=item["image_filename"],price_cents=item["price"],old_cents=item["price_cents"] if item["price_cents"]>item["price"] else None,
-            background=cover,motion="slide",duration=5,automatic=True,kind="product"))
+            background=cover,motion=style.get("motion","slide"),duration=style.get("duration",5),
+            zoom=style.get("zoom",90),offset_x=style.get("offset_x",0),offset_y=style.get("offset_y",0),
+            remove_white=bool(style.get("remove_white",0)),polish=bool(style.get("polish",1)),automatic=True,kind="product"))
     return result
 
 def store_presentation(conn, store_id):
