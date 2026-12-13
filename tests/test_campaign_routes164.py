@@ -107,6 +107,18 @@ class RouteTests(unittest.TestCase):
             self.assertFalse(saved.getexif())
             self.assertNotIn('icc_profile', saved.info)
 
+    def test_banner_without_price_and_internal_link(self):
+        data=dict(self.data,kind='banner',price='',old='',product_id='',target='/p/owner/menu?secao=promocoes',title='Dia da feira')
+        self.assertEqual(self.save(data=data).status_code,303)
+        item=self.feed()[0]
+        self.assertEqual(item['kind'],'banner')
+        self.assertIsNone(item['price_cents'])
+        self.assertEqual(item['target'],data['target'])
+        self.assertEqual(self.save(data=dict(data,target='https://evil.invalid')).status_code,400)
+        self.assertEqual(self.save(data=dict(data,target='//evil.invalid')).status_code,400)
+        self.assertEqual(self.save(data=dict(data,target='/p/other/menu')).status_code,403)
+        self.assertEqual(self.save(data=dict(data,target='/admin/super')).status_code,400)
+        self.assertEqual(self.feed('other'),[])
     def test_csrf_plan_crop_product(self):
         for uid in (1,4,5):
             self.assertEqual(self.save(uid).status_code,403)
