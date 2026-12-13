@@ -187,7 +187,7 @@ async def merchant_promotion_cover169(request: Request, product_id: int):
     return await run_in_threadpool(save_promotion_cover169,request,product_id,str(form.get('cover','')))
 
 def save_promotion_cover169(request,product_id,cover):
-    if cover not in core.BACKGROUNDS:
+    if cover != '' and cover not in core.BACKGROUNDS:
         raise HTTPException(400,'Capa inválida')
     with closing(G['db']()) as conn, conn:
         _,store_id=scope(request,conn,False)
@@ -196,7 +196,7 @@ def save_promotion_cover169(request,product_id,cover):
             raise HTTPException(404,'Promoção ou combo não encontrado')
         conn.execute('UPDATE products SET promo_cover167=? WHERE id=? AND professional_id=?',
                      (cover,product_id,store_id))
-    return RedirectResponse('/painel/promocoes-combos?salvo=1',303)
+    return RedirectResponse('/painel/campanhas-animadas#ofertas-ativas',303)
 
 def automatic_offers(conn, store_id):
     try:
