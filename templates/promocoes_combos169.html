@@ -11,7 +11,7 @@
 <main class="nu169">
 <a href="/painel">← Voltar ao painel</a>
 <h1>Promoções e Combos</h1>
-<p>As ofertas vêm do cadastro de produtos. Escolha a capa sem alterar o preço, a foto original ou o estoque.</p>
+<p>As ofertas vêm do cadastro de produtos e aparecem no carrossel inferior. Só as que tiverem uma capa escolhida também aparecem na apresentação superior. Escolha a capa sem alterar o preço, a foto original ou o estoque.</p>
 {% if selected %}
 <a href="/painel/promocoes-combos">← Todas as promoções</a>
 <h2>{{selected.name}}</h2><p>R$ {{'%.2f'|format(selected.price/100)|replace('.',',')}}</p>
@@ -19,13 +19,13 @@
 <form method="post" action="/painel/promocoes-combos/{{selected.id}}/capa">
 <fieldset><legend>Escolha uma das 20 capas</legend><div class="nu169-arts">
 {% for bg in backgrounds %}
-<label class="nu169-choice"><input type="radio" name="cover" value="{{bg}}" {% if selected.promo_cover167|default('02')==bg %}checked{% endif %} required> Arte {{bg}}
+<label class="nu169-choice"><input type="radio" name="cover" value="{{bg}}" {% if selected.promo_cover167|default('')==bg %}checked{% endif %} required> Arte {{bg}}
 <article class="nu-campaign" data-bg="{{bg}}" data-motion="slide" data-running="true">
 {% if selected.image_filename %}<img class="nu-campaign__image" src="/uploads/{{selected.image_filename|urlencode}}" alt="">{% endif %}
 <div class="nu-campaign__copy"><span class="nu-campaign__label">{{'COMBO' if selected.is_combo256 else 'OFERTA'}}</span><h3 class="nu-campaign__title">{{selected.name}}</h3><strong class="nu-campaign__price">R$ {{'%.2f'|format(selected.price/100)|replace('.',',')}}</strong></div>
 </article></label>
 {% endfor %}
-</div></fieldset><button class="btn primary" type="submit">Salvar capa</button>
+</div></fieldset><button class="btn primary" type="submit">Salvar e publicar capa</button>
 </form>
 {% else %}
 <a class="btn soft" href="/painel#produtos-loja">Cadastrar ou editar produtos</a>
@@ -34,7 +34,7 @@
 <div class="nu169-list">{% for p in offers %}
 <a class="nu169-row" href="/painel/promocoes-combos?produto={{p.id}}">
 {% if p.image_filename %}<img src="/uploads/{{p.image_filename|urlencode}}" alt="">{% endif %}
-<div><strong>{{p.name}}</strong><small>{{'Combo' if p.is_combo256 else 'Promoção'}} · R$ {{'%.2f'|format(p.price/100)|replace('.',',')}}</small>{% if not p.image_filename %}<small> · Sem foto</small>{% endif %}</div><span>Editar capa ›</span></a>
+<div><strong>{{p.name}}</strong><small>{{'Combo' if p.is_combo256 else 'Promoção'}} · R$ {{'%.2f'|format(p.price/100)|replace('.',',')}}</small>{% if not p.image_filename %}<small> · Sem foto</small>{% endif %}</div><span>{{'Capa publicada' if p.promo_cover167 in backgrounds else 'Sem capa'}} · Editar capa ›</span></a>
 {% else %}<p>Nenhuma promoção ou combo ativo no catálogo.</p>{% endfor %}</div>
 {% endif %}
 <p><a href="/painel/campanhas-animadas">Campanhas, avisos e banners independentes</a></p>
