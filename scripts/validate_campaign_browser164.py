@@ -142,13 +142,15 @@ def main():
                             assert len([x for x in active if x.get('product_id')==promo_product])==1
                             home=visitor.new_page()
                             assert home.goto(base+'/?city=Ubatuba').status==200
+                            # The latest approved scope leaves the marketplace unchanged.
+                            # Automatic product covers belong to the shop, not a new home rotor.
                             merchant_feed=home.locator('[data-campaign-scope=merchant-home]')
-                            expect(merchant_feed.locator('.nu-campaign')).to_contain_text('Promocao antiga de teste')
-                            expect(merchant_feed).to_be_visible()
+                            expect(merchant_feed).to_have_count(0)
+                            expect(home.locator('[data-campaign-scope=global] .nu-campaign')).to_contain_text('Oferta browser chromium')
                             home.set_viewport_size({'width':1280,'height':800})
-                            expect(merchant_feed).to_be_hidden()
-                            home.set_viewport_size(viewport)
-                            expect(merchant_feed).to_be_visible()
+                            expect(merchant_feed).to_have_count(0)
+                            # The existing catalogue card remains independent of the cover.
+                            expect(shop.locator(f'.menu-product[data-id="{promo_product}"]')).to_have_count(1)
                             # Prices and eligibility must be read again, not copied from the cover.
                             with app.db() as c:
                                 c.execute('UPDATE products SET promo_price_cents=1090 WHERE id=?',(promo_product,))
@@ -168,6 +170,16 @@ def main():
                         page.get_by_role('button',name='Retirar capa do topo (manter promoção)').click()
                         expect(page.locator('.nu164-row').filter(has_text='Promocao antiga de teste')).to_contain_text('Sem capa automática')
                         assert not any(x.get('product_id')==promo_product for x in page.request.get(presentation).json()['items'])
+                        with app.db() as c:
+                            row=c.execute('SELECT promo_cover167,promo_price_cents,price_cents,image_filename FROM products WHERE id=?',(promo_product,)).fetchone()
+                            assert tuple(row)==('',1190,1590,'test-offer.png'),tuple(row)
+                        # Removing the cover must not delete the lower catalogue offer.
+                        lower=page.context.new_page()
+                        try:
+                            assert lower.goto(base+'/p/campaign-browser164/menu').status==200
+                            expect(lower.locator(f'.menu-product[data-id="{promo_product}"]')).to_have_count(1)
+                        finally:
+                            lower.close()
                     form=page.locator('[data-campaign-editor]')
                     expect(form.locator('[data-gallery] button')).to_have_count(20)
                     expect(form.locator('[name=motion] option')).to_have_count(5)
