@@ -14,7 +14,7 @@
 <script defer src="/static/campaigns-public164.js?v=169covers"></script>
 {% endif %}
 {% if not selected_store and not q %}
-<section class="nu164-feed nu167-mobile-feed" data-campaign-feed="global" data-campaign-scope="global" hidden aria-label="Campanhas exclusivas NowUp"><div data-campaign-slot></div><div class="nu164-feed-controls"><button type="button" data-campaign-pause>Pausar</button><button type="button" data-campaign-next>Próxima campanha</button></div></section>
+<section class="nu164-feed" data-campaign-feed="global" data-campaign-scope="global" hidden aria-label="Campanhas exclusivas NowUp"><div data-campaign-slot></div><div class="nu164-feed-controls"><button type="button" data-campaign-pause>Pausar</button><button type="button" data-campaign-next>Próxima campanha</button></div></section>
 {% endif %}
 {% if showcase_store %}
 {% set multi=(marketplace_stores|length + (mini_showcase|default([])|length)) > 1 %}
