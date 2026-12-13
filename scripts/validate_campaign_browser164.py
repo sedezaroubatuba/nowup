@@ -151,7 +151,7 @@ def main():
                     with page.expect_navigation() as nav:
                         form.locator('button[type=submit]').click()
                     assert nav.value.status==200,(engine,nav.value.status)
-                    expect(page.locator('.nu164-list')).to_contain_text('Oferta browser '+engine)
+                    expect(page.locator('.nu164-list').filter(has_text='Oferta browser '+engine)).to_have_count(1)
                     public=browser.new_context(viewport=viewport)
                     items=public.request.get(base+feed).json()['items']
                     assert len(items)==1 and items[0]['price_cents']==990 and items[0]['product_store_slug']=='campaign-browser164',items
