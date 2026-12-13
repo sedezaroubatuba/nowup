@@ -71,6 +71,7 @@ def main():
                 owner=c.execute("INSERT INTO users(role,name,email,password_hash,email_verified,created_at) VALUES('professional','Browser merchant','merchant164@example.invalid',?,1,?)",(app.hash_password('merchant164-test-password'),app.now_iso())).lastrowid
                 store=c.execute("INSERT INTO professionals(user_id,slug,display_name,city,created_at,plan_active,is_premium,offer_mode,admission_status,blocked,is_demo,plan_granted) VALUES(?,'campaign-browser164','Browser store','Ubatuba',?,'ambos',1,'menu','approved',0,0,1)",(owner,app.now_iso())).lastrowid
                 product=c.execute("INSERT INTO products(professional_id,name,category,price_cents,created_at,updated_at) VALUES(?,'Browser product','Geral',1290,?,?)",(store,app.now_iso(),app.now_iso())).lastrowid
+                promo_product=c.execute("INSERT INTO products(professional_id,name,category,price_cents,promo_price_cents,image_filename,available,created_at,updated_at) VALUES(?,'Promocao antiga de teste','Geral',1590,1190,'test-offer.png',1,?,?)",(store,app.now_iso(),app.now_iso())).lastrowid
                 admin=c.execute("SELECT id FROM users WHERE email='campaign164@example.invalid'").fetchone()[0]
                 tokens={}
                 for uid in (owner,admin):
@@ -82,6 +83,7 @@ def main():
             sample.paste('blue',(30,20,130,80))
             sample.paste('white',(75,45,85,55))
             sample.save(img,'PNG')
+            sample.save(Path(directory)/'uploads'/'test-offer.png','PNG')
             transparent=io.BytesIO()
             original=Image.new('RGBA',(160,100),(0,0,0,0))
             original.paste((255,255,255,255),(30,20,130,80))
@@ -96,6 +98,88 @@ def main():
                     page=context.new_page()
                     response=page.goto(base+editor)
                     assert response.status==200,(engine,response.status,page.locator('body').inner_text()[:500])
+                    if engine=='webkit':
+                        offer_row=page.locator('.nu164-row').filter(has_text='Promocao antiga de teste')
+                        expect(offer_row).to_contain_text('11,90')
+                        expect(offer_row).to_contain_text('Sem capa automática')
+                        presentation=base+'/api/loja/campaign-browser164/apresentacao'
+                        assert str(promo_product) not in [str(x.get('product_id')) for x in page.request.get(presentation).json()['items']], 'unselected cover published'
+                        offer_row.get_by_text('Editar capa').click()
+                        page.locator('input[name=cover][value="02"]').check()
+                        page.get_by_role('button',name='Salvar e publicar capa').click()
+                        expect(page.locator('.nu164-row').filter(has_text='Promocao antiga de teste')).to_contain_text('Capa selecionada')
+                        active=page.request.get(presentation).json()['items']
+                        assert any(x.get('product_id')==promo_product and x.get('price_cents')==1190 for x in active),active
+                        # Verify real rendered product, including background removal, while
+                        # keeping the original product photograph unchanged on disk.
+                        visitor=browser.new_context(viewport=viewport)
+                        try:
+                            shop=visitor.new_page()
+                            assert shop.goto(base+'/p/campaign-browser164/menu').status==200
+                            shop_feed=shop.locator('[data-campaign-feed="campaign-browser164"]')
+                            offer_card=shop_feed.locator('.nu-campaign')
+                            expect(offer_card).to_contain_text('Promocao antiga de teste')
+                            expect(offer_card).to_have_attribute('data-bg','02')
+                            expect(offer_card.locator('.nu-campaign__price')).to_contain_text('11,90')
+                            picture=offer_card.locator('img')
+                            picture.evaluate("""img => new Promise((resolve,reject) => {
+                                const deadline=performance.now()+8000;
+                                function check(){
+                                    if(img.src.startsWith('data:image/png') && img.complete && img.naturalWidth) return resolve(true);
+                                    if(performance.now()>deadline) return reject(new Error('Automatic cutout not rendered'));
+                                    requestAnimationFrame(check);
+                                }
+                                check();
+                            })""")
+                            assert picture.evaluate("""img => {
+                                const c=document.createElement('canvas'); c.width=img.naturalWidth; c.height=img.naturalHeight;
+                                const ctx=c.getContext('2d'); ctx.drawImage(img,0,0);
+                                return ctx.getImageData(0,0,1,1).data[3]===0 &&
+                                       Array.from(ctx.getImageData(80,50,1,1).data).join(',')==='255,255,255,255';
+                            }"""), 'White packaging detail was removed'
+                            with Image.open(Path(directory)/'uploads'/'test-offer.png') as original_offer:
+                                assert original_offer.mode=='RGB' and original_offer.getpixel((0,0))==(255,255,255)
+                            assert len([x for x in active if x.get('product_id')==promo_product])==1
+                            home=visitor.new_page()
+                            assert home.goto(base+'/?city=Ubatuba').status==200
+                            # The latest approved scope leaves the marketplace unchanged.
+                            # Automatic product covers belong to the shop, not a new home rotor.
+                            merchant_feed=home.locator('[data-campaign-scope=merchant-home]')
+                            expect(merchant_feed).to_have_count(0)
+                            expect(home.locator('[data-campaign-scope=global] .nu-campaign')).to_contain_text('Oferta browser chromium')
+                            home.set_viewport_size({'width':1280,'height':800})
+                            expect(merchant_feed).to_have_count(0)
+                            # The existing catalogue card remains independent of the cover.
+                            expect(shop.locator(f'.menu-product[data-id="{promo_product}"]')).to_have_count(1)
+                            # Prices and eligibility must be read again, not copied from the cover.
+                            with app.db() as c:
+                                c.execute('UPDATE products SET promo_price_cents=1090 WHERE id=?',(promo_product,))
+                            shop.bring_to_front()
+                            shop.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
+                            expect(offer_card.locator('.nu-campaign__price')).to_contain_text('10,90',timeout=35000)
+                            with app.db() as c:
+                                c.execute('UPDATE products SET promo_price_cents=0 WHERE id=?',(promo_product,))
+                            shop.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
+                            expect(shop_feed).to_be_hidden(timeout=35000)
+                            assert not any(x.get('product_id')==promo_product for x in shop.request.get(presentation).json()['items'])
+                        finally:
+                            visitor.close()
+                            with app.db() as c:
+                                c.execute('UPDATE products SET promo_price_cents=1190 WHERE id=?',(promo_product,))
+                        page.locator('.nu164-row').filter(has_text='Promocao antiga de teste').get_by_text('Editar capa').click()
+                        page.get_by_role('button',name='Retirar capa do topo (manter promoção)').click()
+                        expect(page.locator('.nu164-row').filter(has_text='Promocao antiga de teste')).to_contain_text('Sem capa automática')
+                        assert not any(x.get('product_id')==promo_product for x in page.request.get(presentation).json()['items'])
+                        with app.db() as c:
+                            row=c.execute('SELECT promo_cover167,promo_price_cents,price_cents,image_filename FROM products WHERE id=?',(promo_product,)).fetchone()
+                            assert tuple(row)==('',1190,1590,'test-offer.png'),tuple(row)
+                        # Removing the cover must not delete the lower catalogue offer.
+                        lower=page.context.new_page()
+                        try:
+                            assert lower.goto(base+'/p/campaign-browser164/menu').status==200
+                            expect(lower.locator(f'.menu-product[data-id="{promo_product}"]')).to_have_count(1)
+                        finally:
+                            lower.close()
                     form=page.locator('[data-campaign-editor]')
                     expect(form.locator('[data-gallery] button')).to_have_count(20)
                     expect(form.locator('[name=motion] option')).to_have_count(5)
@@ -151,7 +235,7 @@ def main():
                     with page.expect_navigation() as nav:
                         form.locator('button[type=submit]').click()
                     assert nav.value.status==200,(engine,nav.value.status)
-                    expect(page.locator('.nu164-list')).to_contain_text('Oferta browser '+engine)
+                    expect(page.locator('.nu164-list').filter(has_text='Oferta browser '+engine)).to_have_count(1)
                     public=browser.new_context(viewport=viewport)
                     items=public.request.get(base+feed).json()['items']
                     assert len(items)==1 and items[0]['price_cents']==990 and items[0]['product_store_slug']=='campaign-browser164',items

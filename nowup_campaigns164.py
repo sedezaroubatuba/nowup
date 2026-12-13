@@ -42,6 +42,11 @@ def migrate(conn):
       created_at TEXT NOT NULL,
       updated_at TEXT NOT NULL
     )""")
+    conn.execute("""CREATE TABLE IF NOT EXISTS campaign_details168 (
+      campaign_key TEXT PRIMARY KEY REFERENCES animated_campaigns164(campaign_key) ON DELETE CASCADE,
+      kind TEXT NOT NULL CHECK(kind IN ('product','banner')),
+      target TEXT NOT NULL DEFAULT ''
+    )""")
     conn.execute("""CREATE INDEX IF NOT EXISTS idx_campaign164_public
       ON animated_campaigns164(store_id,status,starts_at,ends_at)""")
 
@@ -102,8 +107,14 @@ def validate(data):
         raise InvalidCampaign("Configuração inválida")
     if product_id is not None and not 1 <= product_id <= 9007199254740991:
         raise InvalidCampaign("Produto inválido")
-    price = cents(data.get("price"))
-    old = cents(data.get("old"), optional=True)
+    kind = str(data.get("kind") or "product")
+    if kind not in ("product", "banner"):
+        raise InvalidCampaign("Tipo de campanha inválido")
+    # Existing storage requires positive price; banner placeholder is never public.
+    price = 1 if kind == "banner" else cents(data.get("price"))
+    old = None if kind == "banner" else cents(data.get("old"), optional=True)
+    if kind == "banner":
+        product_id = None
     if old is not None and old <= price:
         raise InvalidCampaign("Preço anterior deve superar o promocional")
     start, end = _time(data.get("starts_at")), _time(data.get("ends_at"))
@@ -166,6 +177,8 @@ def save(conn, user_id, store_id, data, *, photo=None, key=None, now=None):
     now = _now(now)
     authorize(conn, user_id, store_id, now)
     values = validate(data)
+    kind = str(data.get("kind") or "product")
+    target = campaign_target(conn, str(data.get("target") or ""), store_id, now)
     _product(conn, values["product_id"], store_id, now)
     existing = _owned(conn, key, user_id, store_id, now) if key else None
     photo = photo if photo is not None else existing["photo"] if existing else ""
@@ -184,12 +197,44 @@ def save(conn, user_id, store_id, data, *, photo=None, key=None, now=None):
         fields = ",".join(values)
         placeholders = ",".join("?" for _ in values)
         conn.execute(f"INSERT INTO {TABLE} ({fields}) VALUES ({placeholders})", tuple(values.values()))
+    conn.execute("""INSERT INTO campaign_details168(campaign_key,kind,target) VALUES(?,?,?)
+      ON CONFLICT(campaign_key) DO UPDATE SET kind=excluded.kind,target=excluded.target""",(key,kind,target))
     return key
+
+def campaign_target(conn, value, store_id, now):
+    from urllib.parse import urlsplit, parse_qsl
+    value = value.strip()
+    if not value:
+        return ""
+    if len(value)>500 or any(ord(ch)<32 for ch in value) or "\\" in value:
+        raise InvalidCampaign("Link inválido")
+    try:
+        u = urlsplit(value)
+    except ValueError:
+        raise InvalidCampaign("Link inválido") from None
+    if u.scheme=="https" and u.netloc.lower() in ("nowupbrasil.com","www.nowupbrasil.com"):
+        value=u.path or "/"
+        if u.query: value+="?"+u.query
+        if u.fragment: value+="#"+u.fragment
+        u=urlsplit(value)
+    if u.scheme or u.netloc or not value.startswith("/") or value.startswith("//") or "%" in u.path:
+        raise InvalidCampaign("Use somente um link interno do NowUp")
+    match = re.fullmatch(r"/p/([a-zA-Z0-9_-]+)(?:/menu)?/?",u.path)
+    if match:
+        row=conn.execute("SELECT id FROM professionals WHERE slug=?",(match.group(1),)).fetchone()
+        if not row or (store_id is not None and row["id"]!=store_id):
+            raise CampaignForbidden("Link deve apontar para sua loja")
+        _store(conn,row["id"],now)
+    elif u.path not in ("/", "/promocoes", "/lojas"):
+        raise InvalidCampaign("Link interno não permitido")
+    if any(k not in ("produto","secao","city","category","q","store","store_category") for k,v in parse_qsl(u.query,keep_blank_values=True)):
+        raise InvalidCampaign("Parâmetro de link não permitido")
+    return value
 
 def list_owned(conn, user_id, store_id, now=None):
     authorize(conn, user_id, store_id, now)
     scope, params = _scope(store_id)
-    return conn.execute(f"SELECT * FROM {TABLE} WHERE {scope} ORDER BY created_at DESC,campaign_key", params).fetchall()
+    return conn.execute(f"SELECT a.*,COALESCE(d.kind,'product') kind,COALESCE(d.target,'') target FROM {TABLE} a LEFT JOIN campaign_details168 d ON d.campaign_key=a.campaign_key WHERE {scope} ORDER BY created_at DESC,a.campaign_key", params).fetchall()
 
 def delete(conn, key, user_id, store_id, now=None):
     _owned(conn, key, user_id, store_id, _now(now))
@@ -208,6 +253,9 @@ def duplicate(conn, key, user_id, store_id, now=None):
               row["price_cents"],row["old_cents"],row["background"],row["motion"],row["duration"],
               "draft",None,None,_stamp(now),_stamp(now))
     conn.execute(f"INSERT INTO {TABLE} ({','.join(columns)}) VALUES ({','.join('?' for _ in columns)})", values)
+    details=conn.execute("SELECT kind,target FROM campaign_details168 WHERE campaign_key=?",(key,)).fetchone()
+    if details:
+        conn.execute("INSERT INTO campaign_details168(campaign_key,kind,target) VALUES(?,?,?)",(new_key,details["kind"],details["target"]))
     return new_key
 
 def public_list(conn, store_id=None, now=None):
@@ -232,5 +280,15 @@ def public_list(conn, store_id=None, now=None):
         item = {name: row[name] for name in ("campaign_key","product_id","title","label",
             "photo","price_cents","old_cents","background","motion","duration")}
         item["product_store_slug"] = product_store["slug"] if product_store else None
+        details=conn.execute("SELECT kind,target FROM campaign_details168 WHERE campaign_key=?",(row["campaign_key"],)).fetchone()
+        item["kind"]=details["kind"] if details else "product"
+        if item["kind"]=="banner":
+            item["price_cents"]=None
+            item["old_cents"]=None
+        if details and details["target"]:
+            try:
+                item["target"]=campaign_target(conn,details["target"],store_id,now)
+            except (InvalidCampaign,CampaignForbidden):
+                item["target"]=""
         result.append(item)
     return result

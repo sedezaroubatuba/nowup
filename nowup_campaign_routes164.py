@@ -61,12 +61,13 @@ def editor(request, admin):
                 products = conn.execute(
                     f"SELECT pr.id, pr.name || ' — ' || p.display_name AS name, pr.name AS product_name, pr.price_cents FROM products pr JOIN professionals p ON p.id=pr.professional_id WHERE pr.available=1 AND p.id IN ({marks}) ORDER BY p.display_name,pr.name",
                     tuple(sorted(eligible))).fetchall()
+        offers = promotion_products169(conn, store)[1] if store is not None else []
     if editing:
         for field in ('starts_at', 'ends_at'):
             if editing[field]:
                 editing[field] = core.datetime.fromisoformat(editing[field]).astimezone(core.BR_TZ).strftime('%Y-%m-%dT%H:%M')
     return G['templates'].TemplateResponse('campaigns164.html', G['context'](
-        request, campaigns=rows, editing=editing, products=products, campaign_path=base(admin),
+        request, campaigns=rows, editing=editing, products=products, offers=offers, campaign_path=base(admin),
         campaign_admin=admin, campaign_backgrounds=sorted(core.BACKGROUNDS),
         campaign_motions=sorted(core.MOTIONS), campaign_durations=sorted(core.DURATIONS)))
 
@@ -157,3 +158,82 @@ def public_store(slug: str):
     with closing(G['db']()) as conn:
         row = conn.execute('SELECT id FROM professionals WHERE slug=?', (slug,)).fetchone()
         return public_response(core.public_list(conn, row['id']) if row else [])
+
+def promotion_products169(conn, store_id):
+    from nowup_vitrine473 import shelves
+    store=dict(core._store(conn,store_id,core._now()))
+    store["shop_status"]=G["shop_status"](store)
+    groups,_,_=shelves(conn,store)
+    unique={}
+    for key in ("promocoes","combos"):
+        for item in groups.get(key,("",[]))[1]:
+            unique.setdefault(item["id"],item)
+    return store,list(unique.values())
+
+@router.get('/painel/promocoes-combos')
+def merchant_promotions169(request: Request, produto: int = 0, salvo: int = 0):
+    with closing(G['db']()) as conn:
+        _,store_id=scope(request,conn,False)
+        _,offers=promotion_products169(conn,store_id)
+        selected=next((item for item in offers if item['id']==produto),None)
+        if produto and selected is None:
+            raise HTTPException(404,'Promoção ou combo não encontrado')
+    return G['templates'].TemplateResponse('promocoes_combos169.html',G['context'](
+        request,offers=offers,selected=selected,backgrounds=sorted(core.BACKGROUNDS),saved=bool(salvo)))
+
+@router.post('/painel/promocoes-combos/{product_id}/capa')
+async def merchant_promotion_cover169(request: Request, product_id: int):
+    form=await request.form()
+    return await run_in_threadpool(save_promotion_cover169,request,product_id,str(form.get('cover','')))
+
+def save_promotion_cover169(request,product_id,cover):
+    if cover != '' and cover not in core.BACKGROUNDS:
+        raise HTTPException(400,'Capa inválida')
+    with closing(G['db']()) as conn, conn:
+        _,store_id=scope(request,conn,False)
+        _,offers=promotion_products169(conn,store_id)
+        if not any(item['id']==product_id for item in offers):
+            raise HTTPException(404,'Promoção ou combo não encontrado')
+        conn.execute('UPDATE products SET promo_cover167=? WHERE id=? AND professional_id=?',
+                     (cover,product_id,store_id))
+    return RedirectResponse('/painel/campanhas-animadas#ofertas-ativas',303)
+
+def automatic_offers(conn, store_id):
+    try:
+        store,offers=promotion_products169(conn,store_id)
+    except core.CampaignForbidden:
+        return []
+    result=[]
+    for item in offers:
+        if not item.get("image_filename") or item.get("sold_by_weight370"):
+            continue
+        cover=item.get("promo_cover167")
+        if cover not in core.BACKGROUNDS:
+            continue
+        result.append(dict(campaign_key="auto-"+str(item["id"]),product_id=item["id"],
+            product_store_slug=store["slug"],title=item["name"],label=("COMBO" if item.get("is_combo256") else "OFERTA")+" · "+store["display_name"],
+            photo=item["image_filename"],price_cents=item["price"],old_cents=item["price_cents"] if item["price_cents"]>item["price"] else None,
+            background=cover,motion="slide",duration=5,automatic=True,kind="product"))
+    return result
+
+def store_presentation(conn, store_id):
+    auto=automatic_offers(conn,store_id)
+    ids={item["product_id"] for item in auto}
+    return auto+[c for c in core.public_list(conn,store_id) if c["product_id"] not in ids]
+
+@router.get('/api/loja/{slug}/apresentacao')
+def public_store_presentation(slug: str):
+    with closing(G['db']()) as conn:
+        row=conn.execute('SELECT id FROM professionals WHERE slug=?',(slug,)).fetchone()
+        return public_response(store_presentation(conn,row['id']) if row else [])
+
+@router.get('/api/vitrine/campanhas-animadas')
+def public_merchant_home(stores: str = ''):
+    slugs=list(dict.fromkeys(s for s in stores.split(',') if s and len(s)<=150))[:50]
+    items=[]
+    with closing(G['db']()) as conn:
+        for slug in slugs:
+            row=conn.execute('SELECT id FROM professionals WHERE slug=?',(slug,)).fetchone()
+            if row:
+                items.extend(store_presentation(conn,row['id']))
+    return public_response(items[:100])

@@ -3,6 +3,7 @@ import io
 import sqlite3
 import tempfile
 import unittest
+from unittest.mock import patch
 from pathlib import Path
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import JSONResponse
@@ -106,6 +107,48 @@ class RouteTests(unittest.TestCase):
             self.assertEqual(saved.getpixel((10,10)),(255,0,0,255))
             self.assertFalse(saved.getexif())
             self.assertNotIn('icc_profile', saved.info)
+
+    def test_banner_without_price_and_internal_link(self):
+        data=dict(self.data,kind='banner',price='',old='',product_id='',target='/p/owner/menu?secao=promocoes',title='Dia da feira')
+        self.assertEqual(self.save(data=data).status_code,303)
+        item=self.feed()[0]
+        self.assertEqual(item['kind'],'banner')
+        self.assertIsNone(item['price_cents'])
+        self.assertEqual(item['target'],data['target'])
+        self.assertEqual(self.save(data=dict(data,target='https://evil.invalid')).status_code,400)
+        self.assertEqual(self.save(data=dict(data,target='//evil.invalid')).status_code,400)
+        self.assertEqual(self.save(data=dict(data,target='/p/other/menu')).status_code,403)
+        self.assertEqual(self.save(data=dict(data,target='/admin/super')).status_code,400)
+        self.assertEqual(self.feed('other'),[])
+    def test_automatic_offers_require_explicit_cover(self):
+        store = dict(slug='owner',display_name='Loja')
+        offer = dict(id=200,name='Produto',image_filename='product.png',price=900,price_cents=1200)
+        with patch.object(routes,'promotion_products169',return_value=(store,[dict(offer,promo_cover167=''),dict(offer,id=201,promo_cover167='02'),dict(offer,id=202,promo_cover167='99')])):
+            items=routes.automatic_offers(None,20)
+            self.assertEqual([item['product_id'] for item in items],[201])
+            self.assertEqual(items[0]['price_cents'],900)
+            self.assertEqual(items[0]['background'],'02')
+
+    def test_promotion_cover_is_scoped_and_only_updates_cover(self):
+        with self.db() as conn:
+            conn.execute("ALTER TABLE products ADD COLUMN promo_cover167 TEXT DEFAULT ''")
+            conn.execute("ALTER TABLE products ADD COLUMN price_cents INTEGER DEFAULT 1200")
+        path='/painel/promocoes-combos/200/capa'
+        def offers(conn, store_id):
+            return {},[dict(id=200 if store_id==20 else 300)]
+        with patch.object(routes,'promotion_products169',side_effect=offers):
+            self.assertEqual(self.client.post(path,data={'cover':'09'},headers=self.headers(2),follow_redirects=False).status_code,303)
+            self.assertEqual(self.client.post(path,data={'cover':'09'},headers=self.headers(3),follow_redirects=False).status_code,404)
+            self.assertEqual(self.client.post(path,data={'cover':'09'},headers=self.headers(5),follow_redirects=False).status_code,403)
+            self.assertEqual(self.client.post(path,data={'cover':'99'},headers=self.headers(2),follow_redirects=False).status_code,400)
+            self.assertEqual(self.client.post(path,data={'cover':'08'},headers={'x-test-identity':'2','origin':'https://evil.invalid','sec-fetch-site':'cross-site'},follow_redirects=False).status_code,403)
+        with self.db() as conn:
+            self.assertEqual(tuple(conn.execute("SELECT promo_cover167,price_cents,name FROM products WHERE id=200").fetchone()),('09',1200,'Produto'))
+            self.assertEqual(conn.execute("SELECT promo_cover167 FROM products WHERE id=300").fetchone()[0],'')
+        with patch.object(routes,'promotion_products169',side_effect=offers):
+            self.assertEqual(self.client.post(path,data={'cover':''},headers=self.headers(2),follow_redirects=False).status_code,303)
+        with self.db() as conn:
+            self.assertEqual(tuple(conn.execute("SELECT promo_cover167,price_cents,name FROM products WHERE id=200").fetchone()),('',1200,'Produto'))
 
     def test_csrf_plan_crop_product(self):
         for uid in (1,4,5):

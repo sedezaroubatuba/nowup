@@ -1,7 +1,7 @@
 {% extends 'base.html' %}
 {% block title %}Campanhas animadas | NowUp{% endblock %}
 {% block content %}
-<link rel="stylesheet" href="/static/campaigns-animated.css?v=165alpha">
+<link rel="stylesheet" href="/static/campaigns-animated.css?v=168banner">
 <style>
 .nu164-editor{width:100%;min-width:0;max-width:960px;margin:20px auto;padding:12px;box-sizing:border-box;overflow-wrap:anywhere}
 .nu164-editor form,.nu164-editor form>*{min-width:0;max-width:100%}
@@ -22,18 +22,20 @@
 <main class="nu164-editor">
 <a href="{{ '/admin/super' if campaign_admin else '/painel' }}">← Voltar ao painel</a>
 <h1>Campanhas animadas</h1>
-<p>{{ 'Campanhas da plataforma na aba Promoções.' if campaign_admin else 'Campanhas exclusivas da sua loja.' }} O preço informado é publicitário e não altera o preço no checkout.</p>
+<p>{{ 'Campanhas exclusivas do Super ADM, separadas das ofertas automáticas dos lojistas.' if campaign_admin else 'Banners, eventos e ofertas da sua loja, separados do desconto cadastrado no produto.' }} O preço informado é publicitário e não altera o preço no checkout.</p>
 {% set e=editing or {} %}
 <form method="post" action="{{campaign_path}}/salvar" enctype="multipart/form-data" data-campaign-editor>
 <input type="hidden" name="key" value="{{e.campaign_key or ''}}">
 <input type="hidden" name="background" data-field="background" value="{{e.background or '01'}}">
 <input type="hidden" name="photo_confirmed" data-confirmed value="0">
 <div class="nu164-fields">
-<label>Nome do produto<input name="title" data-field="title" maxlength="100" required value="{{e.title or ''}}"></label>
+<label>Tipo de campanha<select name="kind" data-kind><option value="product" {% if e.kind!='banner' %}selected{% endif %}>Oferta de produto</option><option value="banner" {% if e.kind=='banner' %}selected{% endif %}>Banner, evento ou aviso</option></select></label>
+<label>Título da campanha<input name="title" data-field="title" maxlength="100" required value="{{e.title or ''}}"></label>
 <label>Chamada<input name="label" data-field="label" maxlength="60" required value="{{e.label or 'OFERTA'}}"></label>
-<label>Preço (R$)<input name="price" data-field="price" inputmode="decimal" required value="{{'%.2f'|format(e.price_cents/100) if e.price_cents else ''}}"></label>
-<label>Preço anterior (opcional)<input name="old" data-field="old" inputmode="decimal" value="{{'%.2f'|format(e.old_cents/100) if e.old_cents else ''}}"></label>
-{% if products %}<label>Vincular produto da loja<select name="product_id"><option value="">Sem vínculo</option>{% for p in products %}<option data-title="{{p.product_name|default(p.name)}}" data-price="{{'%.2f'|format(p.price_cents/100) if p.price_cents else ''}}" value="{{p.id}}" {% if e.product_id==p.id %}selected{% endif %}>{{p.name}}</option>{% endfor %}</select></label>{% endif %}
+<label data-product-field>Preço (R$)<input name="price" data-field="price" inputmode="decimal" required value="{{'%.2f'|format(e.price_cents/100) if e.price_cents and e.kind!='banner' else ''}}"></label>
+<label data-product-field>Preço anterior (opcional)<input name="old" data-field="old" inputmode="decimal" value="{{'%.2f'|format(e.old_cents/100) if e.old_cents else ''}}"></label>
+{% if products %}<label data-product-field>Vincular produto da loja<select name="product_id"><option value="">Sem vínculo</option>{% for p in products %}<option data-title="{{p.product_name|default(p.name)}}" data-price="{{'%.2f'|format(p.price_cents/100) if p.price_cents else ''}}" value="{{p.id}}" {% if e.product_id==p.id %}selected{% endif %}>{{p.name}}</option>{% endfor %}</select></label>{% endif %}
+<label>Link interno do NowUp (opcional)<input name="target" maxlength="500" value="{{e.target or ''}}" placeholder="https://nowupbrasil.com/p/sua-loja/menu"></label>
 <label>Movimento<select name="motion" data-field="motion">{% for m in campaign_motions %}<option value="{{m}}" {% if e.motion==m %}selected{% endif %}>{{ {'slide':'Deslizar','zoom':'Zoom','rotate':'Girar','light':'Luz','rise':'Subir'}[m] }}</option>{% endfor %}</select></label>
 <label>Duração<select name="duration">{% for d in campaign_durations %}<option value="{{d}}" {% if (e.duration or 5)==d %}selected{% endif %}>{{d}} segundos</option>{% endfor %}</select></label>
 <label>Situação<select name="status">{% for s,n in [('draft','Rascunho'),('published','Publicada'),('paused','Pausada')] %}<option value="{{s}}" {% if e.status==s %}selected{% endif %}>{{n}}</option>{% endfor %}</select></label>
@@ -41,7 +43,7 @@
 <label>Fim (Brasília; vazio = sem término)<input type="datetime-local" name="ends_at" value="{{e.ends_at or ''}}"></label>
 </div>
 <h2>Escolha o fundo</h2><div data-gallery class="nu164-gallery"></div>
-<label>Foto do produto<input type="file" name="photo" data-field="photo" data-simple-upload accept="image/jpeg,image/png,image/webp" {% if not editing %}required{% endif %}></label>
+<label>Foto do produto ou arte do banner<input type="file" name="photo" data-field="photo" data-simple-upload accept="image/jpeg,image/png,image/webp" {% if not editing %}required{% endif %}></label>
 <div data-photo-controls hidden>
 <label>Zoom <input type="range" data-zoom min=".5" max="3" step=".05" value="1"></label>
 <label>Posição horizontal <input type="range" data-x min="-100" max="100" value="0"></label>
@@ -56,10 +58,15 @@
 <div class="nu-campaign__copy"><span class="nu-campaign__label">OFERTA</span><h2 class="nu-campaign__title">Nome do produto</h2><del class="nu-campaign__old"></del><strong class="nu-campaign__price">R$ 0,00</strong></div></article></div>
 <button type="button" data-play aria-pressed="false" class="btn soft">Reproduzir prévia</button><button class="btn primary" type="submit">Salvar campanha</button>
 </form>
+{% if not campaign_admin %}
+<h2 id="ofertas-ativas">Promoções e combos ativos da loja</h2>
+<p>As ofertas sem capa publicada aparecem apenas no carrossel de produtos. Escolha uma capa para destacar a oferta no topo.</p>
+<div class="nu164-list">{% for p in offers %}<div class="nu164-row">{% if p.image_filename %}<img src="/uploads/{{p.image_filename|urlencode}}" alt="" width="56" height="56" style="object-fit:contain;vertical-align:middle;margin-right:8px">{% endif %}<strong>{{p.name}}</strong> · R$ {{'%.2f'|format(p.price/100)|replace('.',',')}}<br>{% if p.promo_cover167 in campaign_backgrounds %}Capa selecionada{% else %}Sem capa automática{% endif %} · <a href="/painel/promocoes-combos?produto={{p.id}}">Editar capa</a></div>{% else %}<p>Nenhuma promoção ou combo ativo.</p>{% endfor %}</div>
+{% endif %}
 <h2>Campanhas cadastradas</h2><div class="nu164-list">{% for c in campaigns %}<div class="nu164-row"><strong>{{c.title}}</strong> · {{ {'draft':'Rascunho','published':'Publicada','paused':'Pausada'}[c.status] }}<br>
 <a href="{{campaign_path}}?editar={{c.campaign_key}}">Editar</a>
 <form method="post" action="{{campaign_path}}/{{c.campaign_key}}/duplicar"><button>Duplicar</button></form>
 <form method="post" action="{{campaign_path}}/{{c.campaign_key}}/excluir" onsubmit="return confirm('Excluir esta campanha?')"><button>Excluir</button></form></div>{% else %}<p>Nenhuma campanha cadastrada.</p>{% endfor %}</div>
 </main>
-<script defer src="/static/campaigns-editor.js?v=166loop"></script>
+<script defer src="/static/campaigns-editor.js?v=168banner"></script>
 {% endblock %}
