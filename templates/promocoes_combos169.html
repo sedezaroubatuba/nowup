@@ -1,7 +1,7 @@
 {% extends 'base.html' %}
 {% block title %}Promoções e Combos | NowUp{% endblock %}
 {% block content %}
-<link rel="stylesheet" href="/static/campaigns-animated.css?v=169covers">
+<link rel="stylesheet" href="/static/campaigns-animated.css?v=169art35">
 <style>
 .nu169{max-width:840px;margin:18px auto;padding:12px;box-sizing:border-box}
 .nu169-list{display:grid;gap:8px}.nu169-row{display:flex;align-items:center;gap:12px;padding:12px;border:1px solid #ccc;border-radius:12px;text-decoration:none;color:inherit}.nu169-row img{width:58px;height:58px;object-fit:contain}.nu169-row strong{display:block}.nu169-row span:last-child{margin-left:auto}
@@ -17,16 +17,67 @@
 <h2>{{selected.name}}</h2><p>R$ {{'%.2f'|format(selected.price/100)|replace('.',',')}}</p>
 {% if not selected.image_filename %}<p>Cadastre uma foto no produto para que ele apareça na apresentação animada.</p>{% endif %}
 <form method="post" action="/painel/promocoes-combos/{{selected.id}}/capa">
-<fieldset><legend>Escolha uma das 20 capas</legend><div class="nu169-arts">
+{% set art=selected.art_settings|default({}) %}
+<div style="display:grid;gap:10px;margin:12px 0">
+<label>Movimento do carrossel <select name="motion">{% for m in motions %}<option value="{{m}}" {% if m==art.get('motion','slide') %}selected{% endif %}>{{ {'slide':'Deslizar','zoom':'Zoom','rotate':'Girar','light':'Luz','rise':'Subir'}[m] }}</option>{% endfor %}</select></label>
+<label>Duração <select name="duration">{% for d in durations %}<option value="{{d}}" {% if d==art.get('duration',5) %}selected{% endif %}>{{d}} segundos</option>{% endfor %}</select></label>
+{% if selected.image_filename %}
+<fieldset><legend>Prévia e ajuste da foto (somente no encarte)</legend>
+<label>Zoom <input type="range" name="zoom" min="50" max="180" value="{{art.get('zoom',90)}}"></label>
+<label>Horizontal <input type="range" name="x" min="-50" max="50" value="{{art.get('x',0)}}"></label>
+<label>Vertical <input type="range" name="y" min="-50" max="50" value="{{art.get('y',0)}}"></label>
+<label>Fundo <select name="cutout"><option value="0" {% if art.get('cutout',1)==0 %}selected{% endif %}>Original</option><option value="1" {% if art.get('cutout',1)==1 %}selected{% endif %}>Remover branco das bordas</option></select></label>
+<label>Acabamento <select name="enhance"><option value="0">Original</option><option value="1" {% if art.get('enhance',0)==1 %}selected{% endif %}>Realçar brilho e contraste</option></select></label>
+<button type="button" data-fit>Encaixar produto inteiro</button>
+</fieldset>{% endif %}
+<div data-art-preview style="max-width:480px;margin:auto;width:100%"></div>
+<button type="button" data-replay>Reproduzir prévia</button>
+</div>
+<fieldset><legend>Escolha uma das {{backgrounds|length}} capas</legend><div class="nu169-arts">
 {% for bg in backgrounds %}
 <label class="nu169-choice"><input type="radio" name="cover" value="{{bg}}" {% if selected.promo_cover167|default('')==bg %}checked{% endif %} required> Arte {{bg}}
 <article class="nu-campaign" data-bg="{{bg}}" data-motion="slide" data-running="true">
-{% if selected.image_filename %}<img class="nu-campaign__image" src="/uploads/{{selected.image_filename|urlencode}}" alt="">{% endif %}
+{% if selected.image_filename %}<div class="nu-campaign__frame"><img class="nu-campaign__image" src="/uploads/{{selected.image_filename|urlencode}}" alt=""></div>{% endif %}
 <div class="nu-campaign__copy"><span class="nu-campaign__label">{{'COMBO' if selected.is_combo256 else 'OFERTA'}}</span><h3 class="nu-campaign__title">{{selected.name}}</h3><strong class="nu-campaign__price">R$ {{'%.2f'|format(selected.price/100)|replace('.',',')}}</strong></div>
 </article></label>
 {% endfor %}
-</div></fieldset><button class="btn primary" type="submit">Salvar e publicar capa</button>
+</div></fieldset><button class="btn primary" type="submit">Confirmar prévia e publicar capa</button>
 </form>
+<script>
+(()=>{'use strict';
+const form=document.querySelector('.nu169 form'),preview=form.querySelector('[data-art-preview]');let timer;
+ const cutouts=new Map();
+ function cutout(img,src){
+  if(cutouts.has(src)){img.src=cutouts.get(src);return;}
+  img.addEventListener('load',()=>{try{
+   const factor=Math.min(1,640/Math.max(img.naturalWidth,img.naturalHeight));
+   const w=Math.max(1,Math.round(img.naturalWidth*factor)),h=Math.max(1,Math.round(img.naturalHeight*factor));
+   const canvas=document.createElement('canvas');canvas.width=w;canvas.height=h;
+   const ctx=canvas.getContext('2d',{willReadFrequently:true});ctx.drawImage(img,0,0,w,h);
+   const pixels=ctx.getImageData(0,0,w,h),d=pixels.data;
+   if(d.some((v,i)=>i%4===3&&v<255))return;
+   const seen=new Uint8Array(w*h),queue=new Int32Array(w*h);let head=0,tail=0;
+   function visit(x,y){if(x<0||x>=w||y<0||y>=h)return;const p=y*w+x,i=p*4;if(seen[p])return;seen[p]=1;if(d[i+3]===0||(Math.min(d[i],d[i+1],d[i+2])>=235&&Math.max(d[i],d[i+1],d[i+2])-Math.min(d[i],d[i+1],d[i+2])<=18)){queue[tail++]=p;d[i+3]=0;}}
+   for(let x=0;x<w;x++){visit(x,0);visit(x,h-1);}for(let y=0;y<h;y++){visit(0,y);visit(w-1,y);}
+   while(head<tail){const p=queue[head++],x=p%w,y=Math.floor(p/w);visit(x-1,y);visit(x+1,y);visit(x,y-1);visit(x,y+1);}
+   if(tail===w*h)return;ctx.putImageData(pixels,0,0);const url=canvas.toDataURL('image/png');if(cutouts.size>=32)cutouts.delete(cutouts.keys().next().value);cutouts.set(src,url);img.src=url;
+  }catch{}},{once:true});
+ }
+
+function show(){
+ clearTimeout(timer);
+ const chosen=form.querySelector('[name=cover]:checked')||form.querySelector('[name=cover]');
+ if(!chosen)return;const card=chosen.closest('label').querySelector('.nu-campaign').cloneNode(true);
+ const f=form.elements, img=card.querySelector('img');
+ card.dataset.motion=f.motion.value;card.dataset.running='true';
+ if(img){img.style.setProperty('--art-scale',String(Number(f.zoom.value)/100));img.style.setProperty('--art-x',f.x.value+'%');img.style.setProperty('--art-y',f.y.value+'%');if(f.enhance.value==='1')img.style.setProperty('--art-filter','brightness(1.06) contrast(1.08) saturate(1.08)');const src=img.getAttribute('src');if(f.cutout.value==='1'){img.removeAttribute('src');cutout(img,src);if(!cutouts.has(src))img.src=src;}}
+ preview.replaceChildren(card);if(!matchMedia('(prefers-reduced-motion: reduce)').matches)timer=setTimeout(show,Number(f.duration.value)*1000);
+}
+form.addEventListener('input',show);form.querySelector('[data-replay]').addEventListener('click',show);
+form.querySelector('[data-fit]')?.addEventListener('click',()=>{form.elements.zoom.value=90;form.elements.x.value=0;form.elements.y.value=0;show();});
+document.addEventListener('visibilitychange',()=>{if(document.hidden)clearTimeout(timer);else show();});show();
+})();
+</script>
 {% if selected.promo_cover167 in backgrounds %}<form method="post" action="/painel/promocoes-combos/{{selected.id}}/capa"><input type="hidden" name="cover" value=""><button class="btn soft" type="submit">Retirar capa do topo (manter promoção)</button></form>{% endif %}
 {% else %}
 <a class="btn soft" href="/painel#produtos-loja">Cadastrar ou editar produtos</a>
