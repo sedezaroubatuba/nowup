@@ -105,7 +105,11 @@ def main():
                         presentation=base+'/api/loja/campaign-browser164/apresentacao'
                         assert str(promo_product) not in [str(x.get('product_id')) for x in page.request.get(presentation).json()['items']], 'unselected cover published'
                         offer_row.get_by_text('Editar capa').click()
-                        page.locator('input[name=cover][value="02"]').check()
+                        page.locator('input[name=cover][value="35"]').check()
+                        page.locator('select[name=motion]').select_option('rise')
+                        page.locator('select[name=duration]').select_option('8')
+                        page.locator('input[name=remove_white]').check()
+                        expect(page.locator('[data-cover-preview] .nu-campaign')).to_have_attribute('data-bg','35')
                         page.get_by_role('button',name='Salvar e publicar capa').click()
                         expect(page.locator('.nu164-row').filter(has_text='Promocao antiga de teste')).to_contain_text('Capa selecionada')
                         active=page.request.get(presentation).json()['items']
@@ -119,7 +123,9 @@ def main():
                             shop_feed=shop.locator('[data-campaign-feed="campaign-browser164"]')
                             offer_card=shop_feed.locator('.nu-campaign')
                             expect(offer_card).to_contain_text('Promocao antiga de teste')
-                            expect(offer_card).to_have_attribute('data-bg','02')
+                            expect(offer_card).to_have_attribute('data-bg','35')
+                            expect(offer_card).to_have_attribute('data-motion','rise')
+                            assert any(x.get('product_id')==promo_product and x.get('duration')==8 for x in active),active
                             expect(offer_card.locator('.nu-campaign__price')).to_contain_text('11,90')
                             picture=offer_card.locator('img')
                             picture.evaluate("""img => new Promise((resolve,reject) => {
@@ -181,7 +187,7 @@ def main():
                         finally:
                             lower.close()
                     form=page.locator('[data-campaign-editor]')
-                    expect(form.locator('[data-gallery] button')).to_have_count(20)
+                    expect(form.locator('[data-gallery] button')).to_have_count(35)
                     expect(form.locator('[name=motion] option')).to_have_count(5)
                     assert page.evaluate('document.documentElement.scrollWidth <= innerWidth + 1'), 'horizontal overflow'
                     form.locator('[name=product_id]').select_option(str(product))
