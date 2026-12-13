@@ -136,8 +136,8 @@ def main():
                     assert form.locator('[name=photo]').evaluate('(el)=>el.files[0].type')=='image/png'
                     preview=form.locator('.nu164-preview')
                     preview_card=preview.locator('.nu-campaign')
-                    # Verify all selectable delays on desktop and the shortest on WebKit.
-                    for seconds in ((3,5,8,10) if engine=='chromium' else (3,)):
+                    # Verify all selectable delays in desktop and mobile browsers.
+                    for seconds in (3,5,8,10):
                         form.locator('[name=duration]').select_option(str(seconds))
                         observe_restarts(preview)
                         form.locator('[data-play]').click()
@@ -193,54 +193,66 @@ def main():
                     expect(global_card).to_contain_text('Oferta browser chromium')
                     expect(global_card).not_to_contain_text('Oferta browser webkit')
                     expect(global_card.locator('a')).to_have_attribute('href','/p/campaign-browser164/menu?produto='+str(product)+'#produto-'+str(product))
-                    if engine=='chromium':
-                        # Cover every persisted interval in the actual public feed,
-                        # not only in the editor preview. The DB is disposable.
-                        for seconds in (3,5,8,10):
-                            if seconds!=3:
-                                with app.db() as c:
-                                    c.execute('UPDATE animated_campaigns164 SET duration=? WHERE campaign_key=?',
-                                              (seconds,items[0]['campaign_key']))
-                                assert public.request.get(base+feed).json()['items'][0]['duration']==seconds
-                                client.reload()
-                                expect(global_card).to_contain_text('Oferta browser chromium')
-                            pause=global_feed.locator('[data-campaign-pause]')
-                            pause.click()
-                            observe_restarts(global_feed)
-                            pause.click()
-                            assert_cycle(client,seconds)
-                            pause.click()
-                            assert_paused(client,global_card,seconds)
-                        with app.db() as c:
-                            c.execute('UPDATE animated_campaigns164 SET duration=3 WHERE campaign_key=?',
-                                      (items[0]['campaign_key'],))
-                        # Verify automatic A -> B -> A rotation with two real persisted
-                        # campaigns, then pause the rotation itself (not just CSS).
-                        import nowup_campaigns164 as campaigns
-                        with app.db() as c:
-                            second=campaigns.duplicate(c,items[0]['campaign_key'],admin,None)
-                            c.execute("UPDATE animated_campaigns164 SET title='Segunda oferta browser',status='published',duration=3 WHERE campaign_key=?", (second,))
-                        try:
-                            ordered=public.request.get(base+feed).json()['items']
-                            assert len(ordered)==2,ordered
-                            first_title,second_title=[item['title'] for item in ordered]
-                            client.reload()
-                            heading=global_card.locator('.nu-campaign__title')
-                            expect(heading).to_have_text(first_title)
-                            expect(heading).to_have_text(second_title,timeout=6000)
-                            expect(heading).to_have_text(first_title,timeout=6000)
-                            global_feed.locator('[data-campaign-pause]').click()
-                            stopped=heading.inner_text()
-                            assert_paused(client,global_card,3)
-                            expect(heading).to_have_text(stopped)
-                            global_feed.locator('[data-campaign-pause]').click()
-                            other=second_title if stopped==first_title else first_title
-                            expect(heading).to_have_text(other,timeout=6000)
-                        finally:
+                    # Exercise desktop global campaigns and mobile merchant campaigns
+                    # independently, using the same persisted intervals and real rotation.
+                    if uid==owner:
+                        response=client.goto(base+'/p/campaign-browser164/menu')
+                        assert response.status==200,response.status
+                        test_feed=client.locator('[data-campaign-feed="campaign-browser164"]')
+                        test_store=store
+                    else:
+                        test_feed=global_feed
+                        test_store=None
+                    test_card=test_feed.locator('.nu-campaign')
+                    test_title='Oferta browser '+engine
+                    key=items[0]['campaign_key']
+                    expect(test_card).to_contain_text(test_title)
+                    for seconds in (3,5,8,10):
+                        if seconds!=3:
                             with app.db() as c:
-                                campaigns.delete(c,second,admin,None)
+                                c.execute('UPDATE animated_campaigns164 SET duration=? WHERE campaign_key=?',(seconds,key))
+                            assert public.request.get(base+feed).json()['items'][0]['duration']==seconds
+                            client.reload()
+                            expect(test_card).to_contain_text(test_title)
+                        pause=test_feed.locator('[data-campaign-pause]')
+                        pause.click()
+                        observe_restarts(test_feed)
+                        pause.click()
+                        assert_cycle(client,seconds)
+                        pause.click()
+                        assert_paused(client,test_card,seconds)
+                    with app.db() as c:
+                        c.execute('UPDATE animated_campaigns164 SET duration=3 WHERE campaign_key=?',(key,))
+                    # Verify automatic A -> B -> A rotation, pause and resume in both scopes.
+                    import nowup_campaigns164 as campaigns
+                    with app.db() as c:
+                        second=campaigns.duplicate(c,key,uid,test_store)
+                        c.execute("UPDATE animated_campaigns164 SET title='Segunda oferta browser',status='published',duration=3 WHERE campaign_key=?", (second,))
+                    try:
+                        ordered=public.request.get(base+feed).json()['items']
+                        assert len(ordered)==2,ordered
+                        first_title,second_title=[item['title'] for item in ordered]
                         client.reload()
-                        expect(global_card.locator('.nu-campaign__title')).to_have_text('Oferta browser chromium')
+                        heading=test_card.locator('.nu-campaign__title')
+                        expect(heading).to_have_text(first_title)
+                        expect(heading).to_have_text(second_title,timeout=6000)
+                        expect(heading).to_have_text(first_title,timeout=6000)
+                        test_feed.locator('[data-campaign-pause]').click()
+                        stopped=heading.inner_text()
+                        assert_paused(client,test_card,3)
+                        expect(heading).to_have_text(stopped)
+                        test_feed.locator('[data-campaign-pause]').click()
+                        other=second_title if stopped==first_title else first_title
+                        expect(heading).to_have_text(other,timeout=6000)
+                    finally:
+                        with app.db() as c:
+                            campaigns.delete(c,second,uid,test_store)
+                    client.reload()
+                    expect(test_card.locator('.nu-campaign__title')).to_have_text(test_title)
+                    if uid==owner:
+                        response=client.goto(base+'/?city=Ubatuba')
+                        assert response.status==200,response.status
+                        expect(global_card).to_contain_text('Oferta browser chromium')
                     expect(client.locator('link[rel=manifest]')).to_have_attribute('href', '/static/nowup.webmanifest?v=196')
                     manifest=public.request.get(base+'/static/nowup.webmanifest').json()
                     assert manifest['display']=='standalone',manifest
