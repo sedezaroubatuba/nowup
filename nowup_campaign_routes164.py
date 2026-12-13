@@ -158,22 +158,58 @@ def public_store(slug: str):
         row = conn.execute('SELECT id FROM professionals WHERE slug=?', (slug,)).fetchone()
         return public_response(core.public_list(conn, row['id']) if row else [])
 
-def automatic_offers(conn, store_id):
+def promotion_products169(conn, store_id):
     from nowup_vitrine473 import shelves
-    try:
-        store=dict(core._store(conn,store_id,core._now()))
-    except core.CampaignForbidden:
-        return []
+    store=dict(core._store(conn,store_id,core._now()))
     store["shop_status"]=G["shop_status"](store)
     groups,_,_=shelves(conn,store)
+    unique={}
+    for key in ("promocoes","combos"):
+        for item in groups.get(key,("",[]))[1]:
+            unique.setdefault(item["id"],item)
+    return store,list(unique.values())
+
+@router.get('/painel/promocoes-combos')
+def merchant_promotions169(request: Request, produto: int = 0, salvo: int = 0):
+    with closing(G['db']()) as conn:
+        _,store_id=scope(request,conn,False)
+        _,offers=promotion_products169(conn,store_id)
+        selected=next((item for item in offers if item['id']==produto),None)
+        if produto and selected is None:
+            raise HTTPException(404,'Promoção ou combo não encontrado')
+    return G['templates'].TemplateResponse('promocoes_combos169.html',G['context'](
+        request,offers=offers,selected=selected,backgrounds=sorted(core.BACKGROUNDS),saved=bool(salvo)))
+
+@router.post('/painel/promocoes-combos/{product_id}/capa')
+async def merchant_promotion_cover169(request: Request, product_id: int):
+    form=await request.form()
+    return await run_in_threadpool(save_promotion_cover169,request,product_id,str(form.get('cover','')))
+
+def save_promotion_cover169(request,product_id,cover):
+    if cover not in core.BACKGROUNDS:
+        raise HTTPException(400,'Capa inválida')
+    with closing(G['db']()) as conn, conn:
+        _,store_id=scope(request,conn,False)
+        _,offers=promotion_products169(conn,store_id)
+        if not any(item['id']==product_id for item in offers):
+            raise HTTPException(404,'Promoção ou combo não encontrado')
+        conn.execute('UPDATE products SET promo_cover167=? WHERE id=? AND professional_id=?',
+                     (cover,product_id,store_id))
+    return RedirectResponse('/painel/promocoes-combos?salvo=1',303)
+
+def automatic_offers(conn, store_id):
+    try:
+        store,offers=promotion_products169(conn,store_id)
+    except core.CampaignForbidden:
+        return []
     result=[]
-    for item in groups.get("promocoes",("",[]))[1]:
+    for item in offers:
         if not item.get("image_filename") or item.get("sold_by_weight370"):
             continue
         cover=item.get("promo_cover167")
         result.append(dict(campaign_key="auto-"+str(item["id"]),product_id=item["id"],
-            product_store_slug=store["slug"],title=item["name"],label="OFERTA · "+store["display_name"],
-            photo=item["image_filename"],price_cents=item["price"],old_cents=item["price_cents"],
+            product_store_slug=store["slug"],title=item["name"],label=("COMBO" if item.get("is_combo256") else "OFERTA")+" · "+store["display_name"],
+            photo=item["image_filename"],price_cents=item["price"],old_cents=item["price_cents"] if item["price_cents"]>item["price"] else None,
             background=cover if cover in core.BACKGROUNDS else "02",motion="slide",duration=5,automatic=True,kind="product"))
     return result
 
