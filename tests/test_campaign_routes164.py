@@ -3,6 +3,7 @@ import io
 import sqlite3
 import tempfile
 import unittest
+from unittest.mock import patch
 from pathlib import Path
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import JSONResponse
@@ -119,6 +120,23 @@ class RouteTests(unittest.TestCase):
         self.assertEqual(self.save(data=dict(data,target='/p/other/menu')).status_code,403)
         self.assertEqual(self.save(data=dict(data,target='/admin/super')).status_code,400)
         self.assertEqual(self.feed('other'),[])
+    def test_promotion_cover_is_scoped_and_only_updates_cover(self):
+        with self.db() as conn:
+            conn.execute("ALTER TABLE products ADD COLUMN promo_cover167 TEXT DEFAULT '02'")
+            conn.execute("ALTER TABLE products ADD COLUMN price_cents INTEGER DEFAULT 1200")
+        path='/painel/promocoes-combos/200/capa'
+        def offers(conn, store_id):
+            return {},[dict(id=200 if store_id==20 else 300)]
+        with patch.object(routes,'promotion_products169',side_effect=offers):
+            self.assertEqual(self.client.post(path,data={'cover':'09'},headers=self.headers(2),follow_redirects=False).status_code,303)
+            self.assertEqual(self.client.post(path,data={'cover':'09'},headers=self.headers(3),follow_redirects=False).status_code,404)
+            self.assertEqual(self.client.post(path,data={'cover':'09'},headers=self.headers(5),follow_redirects=False).status_code,403)
+            self.assertEqual(self.client.post(path,data={'cover':'99'},headers=self.headers(2),follow_redirects=False).status_code,400)
+            self.assertEqual(self.client.post(path,data={'cover':'08'},headers={'x-test-identity':'2','origin':'https://evil.invalid','sec-fetch-site':'cross-site'},follow_redirects=False).status_code,403)
+        with self.db() as conn:
+            self.assertEqual(tuple(conn.execute("SELECT promo_cover167,price_cents,name FROM products WHERE id=200").fetchone()),('09',1200,'Produto'))
+            self.assertEqual(conn.execute("SELECT promo_cover167 FROM products WHERE id=300").fetchone()[0],'02')
+
     def test_csrf_plan_crop_product(self):
         for uid in (1,4,5):
             self.assertEqual(self.save(uid).status_code,403)
