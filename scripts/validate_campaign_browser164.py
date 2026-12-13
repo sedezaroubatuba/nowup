@@ -214,6 +214,33 @@ def main():
                         with app.db() as c:
                             c.execute('UPDATE animated_campaigns164 SET duration=3 WHERE campaign_key=?',
                                       (items[0]['campaign_key'],))
+                        # Verify automatic A -> B -> A rotation with two real persisted
+                        # campaigns, then pause the rotation itself (not just CSS).
+                        import nowup_campaigns164 as campaigns
+                        with app.db() as c:
+                            second=campaigns.duplicate(c,items[0]['campaign_key'],admin,None)
+                            c.execute("UPDATE animated_campaigns164 SET title='Segunda oferta browser',status='published',duration=3 WHERE campaign_key=?", (second,))
+                        try:
+                            ordered=public.request.get(base+feed).json()['items']
+                            assert len(ordered)==2,ordered
+                            first_title,second_title=[item['title'] for item in ordered]
+                            client.reload()
+                            heading=global_card.locator('.nu-campaign__title')
+                            expect(heading).to_have_text(first_title)
+                            expect(heading).to_have_text(second_title,timeout=6000)
+                            expect(heading).to_have_text(first_title,timeout=6000)
+                            global_feed.locator('[data-campaign-pause]').click()
+                            stopped=heading.inner_text()
+                            assert_paused(client,global_card,3)
+                            expect(heading).to_have_text(stopped)
+                            global_feed.locator('[data-campaign-pause]').click()
+                            other=second_title if stopped==first_title else first_title
+                            expect(heading).to_have_text(other,timeout=6000)
+                        finally:
+                            with app.db() as c:
+                                campaigns.delete(c,second,admin,None)
+                        client.reload()
+                        expect(global_card.locator('.nu-campaign__title')).to_have_text('Oferta browser chromium')
                     expect(client.locator('link[rel=manifest]')).to_have_attribute('href', '/static/nowup.webmanifest?v=196')
                     manifest=public.request.get(base+'/static/nowup.webmanifest').json()
                     assert manifest['display']=='standalone',manifest
