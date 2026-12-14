@@ -3,7 +3,7 @@
 const root=document.querySelector('[data-campaign-editor]');if(!root)return;
 const card=root.querySelector('.nu-campaign'), image=card.querySelector('.nu-campaign__image');
 const fields=Object.fromEntries([...root.querySelectorAll('[data-field]')].map(el=>[el.dataset.field,el]));
-const names=['Vermelho oferta','Roxo neon','Azul elétrico','Laranja explosão','Preto e dourado','Verde vibrante','Azul gelado','Amarelo solar','Violeta','Vermelho neon','Azul oceano','Madeira','Roxo urbano','Verão','Gelo','Verde natural','Desconto dourado','Natal','Violeta premium','Ouro escuro'];
+const names=['Vermelho oferta','Roxo neon','Azul elétrico','Laranja explosão','Preto e dourado','Verde vibrante','Azul gelado','Amarelo solar','Violeta','Vermelho neon','Azul oceano','Madeira','Roxo urbano','Verão','Gelo','Verde natural','Desconto dourado','Natal','Violeta premium','Ouro escuro',"Azul e coral","Verde e limão","Rosa e vinho","Azul noite e ouro","Turquesa e creme","Laranja e violeta","Vermelho e creme","Verde esmeralda","Lavanda e azul","Chocolate e caramelo","Rosa e laranja","Azul e gelo","Amarelo e grafite","Menta e lilás","Bordô e dourado"];
 const gallery=root.querySelector('[data-gallery]'),error=root.querySelector('[data-error]');
 const confirmed=root.querySelector('[data-confirmed]'), controls=root.querySelector('[data-photo-controls]'), canvas=root.querySelector('[data-crop]');
 const initialSrc=image.getAttribute('src');let objectUrl='',sourceUrl='',source=null,cutout=null,generation=0;

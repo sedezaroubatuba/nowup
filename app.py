@@ -2250,7 +2250,7 @@ def pro_product_add(request: Request, name: str=Form(...), description: str=Form
         "" if barcode456=="__keep456" else barcode456.strip()[:64],
         int(sold_by_weight370=='1'),1 if sold_cold else 0,chosen_sc261,
         bool(is_combo256),bool(recommend256),pair_ids256))
-    if promo_cover167 in {f"{n:02d}" for n in range(1,21)}:
+    if promo_cover167 in {f"{n:02d}" for n in range(1,36)}:
         conn.execute("UPDATE products SET promo_cover167=? WHERE id=? AND professional_id=?",(promo_cover167,cur.lastrowid,p["id"]))
     nowup_costs413.save(conn,p['id'],cur.lastrowid,cost413)
     if extras_mode=="legacy":configure_personalization153(conn,cur.lastrowid,bool(personalizable),max_choices)
@@ -2331,7 +2331,7 @@ def pro_product_edit(request: Request, product_id: int, name: str=Form(...), des
     try: cost413=nowup_costs413.prepare(conn,p["id"],("" if cost_present456 and cost_price413=="__keep413" else cost_price413))
     except Exception:conn.rollback();conn.close();raise
     conn.execute("UPDATE products SET name=?,description=?,category=?,price_cents=?,image_filename=?,available=?,updated_at=?,promo_price_cents=?,featured=?,max_quantity=? WHERE id=?",(name.strip()[:140],description.strip()[:600],category.strip()[:80] or "Geral",price_to_cents(price),fn,1 if available else 0,now_iso(),promo_cents285,1 if featured else 0,max(1,min(99,max_quantity)),product_id)); configure_personalization153(conn,product_id,bool(personalizable),max_choices) if extras_mode=="legacy" else configure_shared155(conn,p["id"],product_id,extras_mode,extra_ids,max_choices)
-    if promo_cover167 in {f"{n:02d}" for n in range(1,21)}:
+    if promo_cover167 in {f"{n:02d}" for n in range(1,36)}:
         conn.execute("UPDATE products SET promo_cover167=? WHERE id=? AND professional_id=?",(promo_cover167,product_id,p["id"]))
     nowup_costs413.save(conn,p['id'],product_id,cost413)
     if barcode456!="__keep456" or barcode_present456:

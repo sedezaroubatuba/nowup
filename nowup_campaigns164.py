@@ -10,7 +10,7 @@ from zoneinfo import ZoneInfo
 
 TABLE = "animated_campaigns164"
 MOTIONS = frozenset(("slide", "zoom", "rotate", "light", "rise"))
-BACKGROUNDS = frozenset(f"{n:02d}" for n in range(1, 21))
+BACKGROUNDS = frozenset(f"{n:02d}" for n in range(1, 36))
 DURATIONS = frozenset((3, 5, 8, 10))
 STATUSES = frozenset(("draft", "published", "paused"))
 FULL_PLANS = frozenset(("ambos", "completo"))
@@ -46,6 +46,16 @@ def migrate(conn):
       campaign_key TEXT PRIMARY KEY REFERENCES animated_campaigns164(campaign_key) ON DELETE CASCADE,
       kind TEXT NOT NULL CHECK(kind IN ('product','banner')),
       target TEXT NOT NULL DEFAULT ''
+    )""")
+    conn.execute("""CREATE TABLE IF NOT EXISTS promotion_style169 (
+      product_id INTEGER PRIMARY KEY REFERENCES products(id) ON DELETE CASCADE,
+      motion TEXT NOT NULL,
+      duration INTEGER NOT NULL CHECK(duration IN (3,5,8,10)),
+      zoom INTEGER NOT NULL CHECK(zoom BETWEEN 50 AND 150),
+      offset_x INTEGER NOT NULL CHECK(offset_x BETWEEN -25 AND 25),
+      offset_y INTEGER NOT NULL CHECK(offset_y BETWEEN -25 AND 25),
+      remove_white INTEGER NOT NULL CHECK(remove_white IN (0,1)),
+      polish INTEGER NOT NULL CHECK(polish IN (0,1))
     )""")
     conn.execute("""CREATE INDEX IF NOT EXISTS idx_campaign164_public
       ON animated_campaigns164(store_id,status,starts_at,ends_at)""")

@@ -1,7 +1,7 @@
 {% extends 'base.html' %}
 {% block title %}Campanhas animadas | NowUp{% endblock %}
 {% block content %}
-<link rel="stylesheet" href="/static/campaigns-animated.css?v=168banner">
+<link rel="stylesheet" href="/static/campaigns-animated.css?v=170editor">
 <style>
 .nu164-editor{width:100%;min-width:0;max-width:960px;margin:20px auto;padding:12px;box-sizing:border-box;overflow-wrap:anywhere}
 .nu164-editor form,.nu164-editor form>*{min-width:0;max-width:100%}
@@ -68,5 +68,5 @@
 <form method="post" action="{{campaign_path}}/{{c.campaign_key}}/duplicar"><button>Duplicar</button></form>
 <form method="post" action="{{campaign_path}}/{{c.campaign_key}}/excluir" onsubmit="return confirm('Excluir esta campanha?')"><button>Excluir</button></form></div>{% else %}<p>Nenhuma campanha cadastrada.</p>{% endfor %}</div>
 </main>
-<script defer src="/static/campaigns-editor.js?v=168banner"></script>
+<script defer src="/static/campaigns-editor.js?v=170editor"></script>
 {% endblock %}
