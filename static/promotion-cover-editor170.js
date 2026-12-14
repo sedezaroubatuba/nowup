@@ -25,7 +25,9 @@ img.replaceWith(frame);frame.append(img);
 if(form.elements.remove_white?.checked){const apply=()=>{if(token!==generation)return;try{const r=removeWhite(img);if(!r.hasAlpha){const pixels=r.canvas.getContext('2d').getImageData(0,0,r.canvas.width,r.canvas.height).data;if(pixels.some((v,i)=>i%4===3&&v>0))img.src=r.canvas.toDataURL('image/png');}}catch{}};if(img.complete&&img.naturalWidth)apply();else img.addEventListener('load',apply,{once:true});}}
 preview.replaceChildren(card);if(playing&&!reduced.matches){void card.offsetWidth;card.dataset.running='true';}}
 function cycle(){clearTimeout(timer);draw();if(playing&&!document.hidden)timer=setTimeout(cycle,Number(duration.value)*1000);}
-form.addEventListener('input',cycle);form.addEventListener('change',cycle);
+const picker=form.querySelector('[data-cover-picker]'),choiceText=form.querySelector('[data-cover-choice]');
+form.addEventListener('input',cycle);form.addEventListener('change',e=>{if(e.target.name==='cover'){choiceText.textContent='Arte '+e.target.value;picker.open=false;picker.querySelector('summary').focus();}cycle();});
+form.addEventListener('invalid',e=>{if(e.target.name==='cover')picker.open=true;},true);
 play.addEventListener('click',()=>{playing=!playing;play.textContent=playing?'Pausar prévia':'Reproduzir prévia';play.setAttribute('aria-pressed',String(playing));cycle();});
 form.querySelector('[data-fit-photo]')?.addEventListener('click',()=>{form.elements.zoom.value=90;form.elements.offset_x.value=0;form.elements.offset_y.value=0;cycle();});
 form.addEventListener('formdata',e=>{e.formData.set('remove_white',form.elements.remove_white?.checked?'1':'0');e.formData.set('polish',form.elements.polish?.checked?'1':'0');});
