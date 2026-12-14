@@ -105,7 +105,14 @@ def main():
                         presentation=base+'/api/loja/campaign-browser164/apresentacao'
                         assert str(promo_product) not in [str(x.get('product_id')) for x in page.request.get(presentation).json()['items']], 'unselected cover published'
                         offer_row.get_by_text('Editar capa').click()
+                        picker=page.locator('[data-cover-picker]')
+                        expect(picker.locator('.nu169-choice').first).to_be_hidden()
+                        picker.locator('summary').click()
+                        expect(picker.locator('input[name=cover]')).to_have_count(35)
                         page.locator('input[name=cover][value="35"]').check()
+                        expect(picker.locator('.nu169-choice').first).to_be_hidden()
+                        expect(page.locator('[data-cover-preview] .nu-campaign__discount')).to_have_text('Economize 25%')
+                        expect(page.locator('[data-cover-preview] .nu-campaign__old')).to_contain_text('15,90')
                         page.locator('select[name=motion]').select_option('rise')
                         page.locator('select[name=duration]').select_option('8')
                         page.locator('input[name=remove_white]').check()
@@ -127,6 +134,8 @@ def main():
                             expect(offer_card).to_have_attribute('data-motion','rise')
                             assert any(x.get('product_id')==promo_product and x.get('duration')==8 for x in active),active
                             expect(offer_card.locator('.nu-campaign__price')).to_contain_text('11,90')
+                            expect(offer_card.locator('.nu-campaign__discount')).to_have_text('Economize 25%')
+                            assert offer_card.locator('.nu-campaign__copy').evaluate('(el)=>getComputedStyle(el).backgroundColor')=='rgba(0, 0, 0, 0)'
                             picture=offer_card.locator('img')
                             picture.evaluate("""img => new Promise((resolve,reject) => {
                                 const deadline=performance.now()+8000;
@@ -197,7 +206,10 @@ def main():
                     form.locator('[name=title]').fill('Oferta browser '+engine)
                     form.locator('[name=price]').fill('9,90')
                     form.locator('[name=old]').fill('12,90')
+                    expect(form.locator('[data-gallery] button').first).to_be_hidden()
+                    form.locator('[data-background-picker] summary').click()
                     form.locator('[data-gallery] button').nth(13).click()
+                    expect(form.locator('[data-gallery] button').first).to_be_hidden()
                     form.locator('[name=motion]').select_option('rise')
                     form.locator('[name=status]').select_option('published')
                     form.locator('[name=photo]').set_input_files({'name':'test.png','mimeType':'image/png','buffer':img.getvalue()})

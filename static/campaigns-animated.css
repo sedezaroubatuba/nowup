@@ -96,3 +96,42 @@
 .nu169-choice .nu-campaign__label{font-size:9px}
 .nu164-gallery button.nu-campaign{color:#fff!important;background:var(--campaign-bg);text-shadow:0 1px 3px #000,0 0 5px #000}
 @media(max-width:420px){.nu-campaign .nu-campaign__link{font-size:11px;padding:4px 6px}.nu-campaign__copy .nu-campaign__title{font-size:clamp(12px,3.8vw,22px)}.nu-campaign .nu-campaign__price{font-size:clamp(14px,4.5vw,26px)}}
+
+/* Typography integrated with the artwork, never a rectangular text backing.
+   Outlined glyphs preserve readability over all 35 backgrounds. */
+.nu-campaign{--nu-type:#fff;--nu-accent:#ffdc3e;--nu-outline:#17101c;--nu-depth:#000a}
+.nu-campaign:is([data-bg="04"],[data-bg="08"],[data-bg="17"],[data-bg="22"],[data-bg="33"]){--nu-type:#171b26;--nu-accent:#fff;--nu-outline:#fff8e0;--nu-depth:#4b290c80}
+.nu-campaign:is([data-bg="03"],[data-bg="07"],[data-bg="11"],[data-bg="15"],[data-bg="32"]){--nu-accent:#e4fbff;--nu-outline:#05224d}
+.nu-campaign:is([data-bg="02"],[data-bg="09"],[data-bg="13"],[data-bg="19"],[data-bg="26"],[data-bg="29"],[data-bg="34"]){--nu-accent:#ffe77c;--nu-outline:#260b4d}
+.nu-campaign:is([data-bg="06"],[data-bg="16"],[data-bg="25"],[data-bg="28"]){--nu-accent:#f4ff9e;--nu-outline:#073225}
+.nu-campaign:is([data-bg="05"],[data-bg="12"],[data-bg="20"],[data-bg="24"],[data-bg="30"],[data-bg="35"]){--nu-accent:#ffe69a;--nu-outline:#211309}
+.nu-campaign:is([data-bg="01"],[data-bg="10"],[data-bg="18"],[data-bg="21"],[data-bg="23"],[data-bg="27"],[data-bg="31"]){--nu-accent:#ffdf42;--nu-outline:#520b1d}
+.nu-campaign[data-bg="14"]{--nu-accent:#fff2a8;--nu-outline:#063b62}
+.nu-campaign .nu-campaign__copy{background:transparent;box-shadow:none;border-radius:0;padding:4px;display:flex;flex-direction:column;align-items:flex-start;gap:3px;min-width:0}
+.nu-campaign .nu-campaign__copy .nu-campaign__title,.nu-campaign .nu-campaign__copy .nu-campaign__label,.nu-campaign .nu-campaign__copy .nu-campaign__old,.nu-campaign .nu-campaign__copy .nu-campaign__price,.nu-campaign .nu-campaign__copy .nu-campaign__discount{
+ color:var(--nu-type)!important;background:transparent;box-shadow:none;border-radius:0;padding:0;
+ font-family:system-ui,-apple-system,"Arial Black",Arial,sans-serif;font-weight:900;
+ paint-order:stroke fill;-webkit-text-stroke:2px var(--nu-outline);text-shadow:0 2px 2px var(--nu-depth),0 4px 7px var(--nu-depth)!important;max-width:100%;overflow-wrap:anywhere}
+.nu-campaign .nu-campaign__copy .nu-campaign__title{font-size:clamp(15px,4.6vw,35px);font-style:italic;letter-spacing:-.025em;line-height:1.03;margin:2px 0}
+.nu-campaign .nu-campaign__copy .nu-campaign__label{font-size:clamp(10px,2vw,13px);letter-spacing:.035em;line-height:1.2}
+.nu-campaign .nu-campaign__copy .nu-campaign__old{font-size:clamp(10px,2.5vw,15px);line-height:1.15;-webkit-text-stroke:1.5px var(--nu-outline)}
+.nu-campaign .nu-campaign__copy .nu-campaign__price{color:var(--nu-accent)!important;font-size:clamp(22px,6vw,44px);font-style:italic;letter-spacing:-.045em;line-height:1.04;margin:0;-webkit-text-stroke:3px var(--nu-outline)}
+.nu-campaign:is([data-bg="04"],[data-bg="08"],[data-bg="17"],[data-bg="22"],[data-bg="33"]) .nu-campaign__copy .nu-campaign__price{color:#171b26!important}
+.nu-campaign .nu-campaign__copy .nu-campaign__discount{font-size:clamp(11px,2.8vw,19px);color:var(--nu-accent)!important;line-height:1.15;-webkit-text-stroke:2px var(--nu-outline)}
+.nu-campaign:is([data-bg="04"],[data-bg="08"],[data-bg="17"],[data-bg="22"],[data-bg="33"]) .nu-campaign__copy .nu-campaign__discount{color:#171b26!important}
+.nu-campaign__discount:empty,.nu-campaign[data-kind="banner"] .nu-campaign__discount{display:none!important}
+.nu-campaign .nu-campaign__link{margin-top:3px}
+.nu-campaign{min-height:240px;aspect-ratio:auto;grid-template-rows:minmax(0,1fr)}
+@media(max-width:420px){.nu-campaign{min-height:172px}.nu-campaign .nu-campaign__copy .nu-campaign__price{font-size:clamp(18px,5.8vw,27px)}.nu-campaign .nu-campaign__copy .nu-campaign__title{font-size:clamp(14px,4vw,22px)}}
+.nu169-picker,.nu164-picker{border:1px solid #d1d5db;border-radius:12px;padding:10px;margin:10px 0}
+.nu169-picker summary,.nu164-picker summary{cursor:pointer;font-weight:750;padding:6px;list-style-position:inside}
+.nu169-picker:not([open]) .nu169-arts,.nu164-picker:not([open]) .nu164-gallery{display:none!important}
+.nu169-picker .nu169-arts{grid-template-columns:repeat(auto-fit,minmax(98px,1fr));gap:7px;max-height:min(54vh,480px);overflow:auto;padding:6px;overscroll-behavior:contain}
+.nu169-picker .nu169-choice{font-size:11px;min-width:0}
+.nu169-picker .nu169-choice .nu-campaign{min-height:64px;height:76px;aspect-ratio:auto;grid-template-columns:38% 62%;padding:3px;gap:2px;border-radius:8px}
+.nu169-picker .nu169-choice .nu-campaign__copy{padding:0;gap:1px}
+.nu169-picker .nu169-choice .nu-campaign__title{font-size:9px;line-height:1.06;-webkit-text-stroke:1px var(--nu-outline);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.nu169-picker .nu169-choice .nu-campaign__price{font-size:12px;-webkit-text-stroke:1.5px var(--nu-outline)}
+.nu169-picker .nu169-choice .nu-campaign__label,.nu169-picker .nu169-choice .nu-campaign__old,.nu169-picker .nu169-choice .nu-campaign__discount{font-size:8px;-webkit-text-stroke:1px var(--nu-outline)}
+.nu169-picker .nu169-choice .nu-campaign__image{height:100%;max-height:68px;object-fit:contain}
+.nu164-picker .nu164-gallery{max-height:min(54vh,480px);overflow:auto;padding:6px;overscroll-behavior:contain}
