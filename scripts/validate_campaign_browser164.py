@@ -31,7 +31,7 @@ def observe_restarts(container):
     }""")
 
 def assert_cycle(page, seconds):
-    page.wait_for_function("window.campaignStarts.length >= 2", timeout=(seconds+5)*1000)
+    page.wait_for_function("window.campaignStarts.length >= 2", timeout=(2*seconds+6)*1000)
     elapsed=page.evaluate("window.campaignStarts[1]-window.campaignStarts[0]")
     assert seconds*1000-250 <= elapsed <= seconds*1000+2000, (seconds,elapsed)
 
@@ -101,15 +101,16 @@ def main():
                     if engine=='webkit':
                         offer_row=page.locator('.nu164-row').filter(has_text='Promocao antiga de teste')
                         expect(offer_row).to_contain_text('11,90')
-                        expect(offer_row).to_contain_text('Sem capa automática')
+                        expect(offer_row).to_contain_text('Capa selecionada')
                         presentation=base+'/api/loja/campaign-browser164/apresentacao'
-                        assert str(promo_product) not in [str(x.get('product_id')) for x in page.request.get(presentation).json()['items']], 'unselected cover published'
+                        assert str(promo_product) in [str(x.get('product_id')) for x in page.request.get(presentation).json()['items']], 'automatic cover missing'
                         offer_row.get_by_text('Editar capa').click()
                         picker=page.locator('[data-cover-picker]')
                         expect(picker.locator('.nu169-choice').first).to_be_hidden()
                         picker.locator('summary').click()
-                        expect(picker.locator('input[name=cover]')).to_have_count(35)
-                        page.locator('input[name=cover][value="35"]').check()
+                        expect(picker.locator('input[name=cover]')).to_have_count(48)
+                        page.locator('input[name=cover][value="35"]').click()
+                        expect(page.locator('input[name=cover][value="35"]')).to_be_checked()
                         expect(picker.locator('.nu169-choice').first).to_be_hidden()
                         expect(page.locator('[data-cover-preview] .nu-campaign__discount')).to_have_text('Economize 25%')
                         expect(page.locator('[data-cover-preview] .nu-campaign__old')).to_contain_text('15,90')
@@ -140,7 +141,7 @@ def main():
                             picture.evaluate("""img => new Promise((resolve,reject) => {
                                 const deadline=performance.now()+8000;
                                 function check(){
-                                    if(img.src.startsWith('data:image/png') && img.complete && img.naturalWidth) return resolve(true);
+                                    if(img.complete && img.naturalWidth && (img.src.startsWith('data:image/png') || /\\.png$/.test(img.src))) return resolve(true);
                                     if(performance.now()>deadline) return reject(new Error('Automatic cutout not rendered'));
                                     requestAnimationFrame(check);
                                 }
@@ -196,8 +197,8 @@ def main():
                         finally:
                             lower.close()
                     form=page.locator('[data-campaign-editor]')
-                    expect(form.locator('[data-gallery] button')).to_have_count(35)
-                    expect(form.locator('[name=motion] option')).to_have_count(5)
+                    expect(form.locator('[data-gallery] button')).to_have_count(48)
+                    expect(form.locator('[name=motion] option')).to_have_count(12)
                     assert page.evaluate('document.documentElement.scrollWidth <= innerWidth + 1'), 'horizontal overflow'
                     form.locator('[name=product_id]').select_option(str(product))
                     expect(form.locator('[name=title]')).to_have_value('Browser product')
@@ -242,13 +243,9 @@ def main():
                     for seconds in (3,5,8,10):
                         form.locator('[name=duration]').select_option(str(seconds))
                         observe_restarts(preview)
-                        form.locator('[data-play]').click()
+                        expect(form.locator('[data-play]')).to_be_hidden()
                         expect(preview_card).to_have_attribute('data-running','true')
                         assert_cycle(page,seconds)
-                        form.locator('[data-play]').click()
-                        expect(form.locator('[data-play]')).to_have_attribute('aria-pressed','false')
-                        if seconds==3:
-                            assert_paused(page,preview_card,seconds)
                     form.locator('[name=duration]').select_option('3')
                     with page.expect_navigation() as nav:
                         form.locator('button[type=submit]').click()
@@ -278,14 +275,11 @@ def main():
                         expect(card).to_contain_text('Oferta browser '+engine)
                         expect(card.locator('a')).to_have_attribute('href','/p/campaign-browser164/menu?produto='+str(product)+'#produto-'+str(product))
                         store_feed=client.locator('[data-campaign-feed="campaign-browser164"]')
-                        # Pause first, then observe two actual animation starts after resume.
-                        pause=store_feed.locator('[data-campaign-pause]')
-                        pause.click()
+                        store_feed.scroll_into_view_if_needed()
+                        expect(store_feed.locator('[data-campaign-pause]')).to_be_hidden()
+                        expect(card.locator('.studio-progress')).to_have_count(1)
                         observe_restarts(store_feed)
-                        pause.click()
                         assert_cycle(client,3)
-                        pause.click()
-                        assert_paused(client,card,3)
                     # Check the actual marketplace, not just the global API.
                     response=client.goto(base+'/?city=Ubatuba')
                     assert response.status==200,(engine,response.status)
@@ -316,13 +310,11 @@ def main():
                             assert public.request.get(base+feed).json()['items'][0]['duration']==seconds
                             client.reload()
                             expect(test_card).to_contain_text(test_title)
-                        pause=test_feed.locator('[data-campaign-pause]')
-                        pause.click()
+                        test_feed.scroll_into_view_if_needed()
+                        expect(test_feed.locator('[data-campaign-pause]')).to_be_hidden()
+                        expect(test_card.locator('.studio-seek')).to_have_count(1)
                         observe_restarts(test_feed)
-                        pause.click()
                         assert_cycle(client,seconds)
-                        pause.click()
-                        assert_paused(client,test_card,seconds)
                     with app.db() as c:
                         c.execute('UPDATE animated_campaigns164 SET duration=3 WHERE campaign_key=?',(key,))
                     # Verify automatic A -> B -> A rotation, pause and resume in both scopes.
@@ -335,17 +327,14 @@ def main():
                         assert len(ordered)==2,ordered
                         first_title,second_title=[item['title'] for item in ordered]
                         client.reload()
+                        test_feed.scroll_into_view_if_needed()
                         heading=test_card.locator('.nu-campaign__title')
                         expect(heading).to_have_text(first_title)
                         expect(heading).to_have_text(second_title,timeout=6000)
                         expect(heading).to_have_text(first_title,timeout=6000)
-                        test_feed.locator('[data-campaign-pause]').click()
-                        stopped=heading.inner_text()
-                        assert_paused(client,test_card,3)
-                        expect(heading).to_have_text(stopped)
-                        test_feed.locator('[data-campaign-pause]').click()
-                        other=second_title if stopped==first_title else first_title
-                        expect(heading).to_have_text(other,timeout=6000)
+                        expect(test_feed.locator('[data-campaign-pause]')).to_be_hidden()
+                        expect(test_card.locator('.studio-progress')).to_have_count(1)
+                        expect(heading).to_have_text(second_title,timeout=6000)
                     finally:
                         with app.db() as c:
                             campaigns.delete(c,second,uid,test_store)

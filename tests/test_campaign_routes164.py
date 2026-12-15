@@ -129,6 +129,13 @@ class RouteTests(unittest.TestCase):
             self.assertEqual(items[0]['price_cents'],900)
             self.assertEqual(items[0]['background'],'02')
 
+    def test_studio_custom_cover_public_payload(self):
+        store = dict(slug='owner',display_name='Loja')
+        offer = dict(id=200,name='Produto',image_filename='test.png',price=900,price_cents=1200,promo_cover167='own',promo_studio_photo='own.png',promo_style={})
+        with patch.object(routes,'promotion_products169',return_value=(store,[offer])):
+            item=routes.automatic_offers(None,20)[0]
+            self.assertEqual((item['kind'],item['background'],item['photo']),('banner','own','own.png'))
+            self.assertFalse(item['remove_white'])
     def test_promotion_cover_is_scoped_and_only_updates_cover(self):
         with self.db() as conn:
             conn.execute("ALTER TABLE products ADD COLUMN promo_cover167 TEXT DEFAULT ''")
@@ -151,6 +158,7 @@ class RouteTests(unittest.TestCase):
             self.assertEqual(self.client.post(path,data={'cover':''},headers=self.headers(2),follow_redirects=False).status_code,303)
         with self.db() as conn:
             self.assertEqual(tuple(conn.execute("SELECT promo_cover167,price_cents,name FROM products WHERE id=200").fetchone()),('',1200,'Produto'))
+            self.assertEqual(conn.execute('SELECT cover FROM promotion_studio47 WHERE product_id=200').fetchone()[0],'')
 
     def test_csrf_plan_crop_product(self):
         for uid in (1,4,5):

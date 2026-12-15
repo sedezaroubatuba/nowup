@@ -35,17 +35,29 @@ class CampaignTests(unittest.TestCase):
         for raw in ("NaN","1e2","-1","1.000,99","0","3.141",""):
             with self.subTest(raw=raw),self.assertRaises(c.InvalidCampaign):
                 c.cents(raw)
-        for change in (dict(old="10"),dict(background="36"),dict(motion="bad"),dict(duration="4"),
+        for change in (dict(old="10"),dict(background="48"),dict(motion="bad"),dict(duration="4"),
                        dict(starts_at="2026-12-20",ends_at="2026-12-19"),dict(product_id="9223372036854775808"),
                        dict(product_id="9007199254740992"),dict(product_id="-1")):
             with self.subTest(change=change),self.assertRaises(c.InvalidCampaign):
                 self.save(**change)
     def test_new_backgrounds(self):
-        self.assertEqual(len(c.BACKGROUNDS),35)
-        for n in range(21,36):
+        self.assertEqual(len(c.BACKGROUNDS),47)
+        for n in range(21,48):
             key=self.save(background=f"{n:02d}")
             self.assertTrue(key)
-        self.assertEqual({item["background"] for item in c.public_list(self.db,20,NOW)}, {f"{n:02d}" for n in range(21,36)})
+        self.assertEqual({item["background"] for item in c.public_list(self.db,20,NOW)}, {f"{n:02d}" for n in range(21,48)})
+    def test_studio_presets_and_custom_banner(self):
+        self.assertEqual(len(c.MOTIONS),12)
+        for motion in c.MOTIONS:
+            self.assertEqual(c.validate(dict(self.data,motion=motion))['motion'],motion)
+        picks=[c.studio_cover(n) for n in range(1,501)]
+        self.assertTrue(all(v in c.BACKGROUNDS for v in picks))
+        self.assertTrue(any(int(v)>=36 for v in picks))
+        self.assertTrue(any(int(v)<=35 for v in picks))
+        self.assertEqual(picks,[c.studio_cover(n) for n in range(1,501)])
+        with self.assertRaises(c.InvalidCampaign):
+            self.save(background='own')
+        self.assertTrue(self.save(background='own',kind='banner',product_id=None))
     def test_scope(self):
         key=self.save()
         for user,store in ((3,20),(2,30),(2,None),(1,20),(4,40)):
