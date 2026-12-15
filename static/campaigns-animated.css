@@ -236,3 +236,11 @@
 .nu169-picker .nu169-choice .nu-campaign__old,.nu169-picker .nu169-choice .nu-campaign__discount{display:none!important}
 .nu164-gallery button.nu-campaign{aspect-ratio:2.05;color:var(--nu-type,#fff)!important}
 @media(prefers-reduced-motion:reduce){.nu-campaign::before,.studio-progress::after,.nu-campaign *{animation:none!important;transition:none!important}}
+
+.studio-seek{position:absolute;bottom:0;left:0;width:100%;height:20px;margin:0;opacity:0;cursor:ew-resize;z-index:6;touch-action:pan-y}
+.studio-seek:focus-visible{opacity:1;accent-color:#a66aff}
+.nu164-feed [data-campaign-pause],.nu164-editor [data-play]{display:none!important}
+.nu-campaign[data-bg] .nu-campaign__copy .nu-campaign__price,.nu-campaign[data-bg] .nu-campaign__copy .nu-campaign__discount{color:var(--nu-accent)!important}
+.nu-campaign[data-running="true"][data-bg="own"]::before{z-index:1;pointer-events:none}
+.nu-campaign[data-bg="own"][data-motion="light"]{--studio-glow:1}
+.nu-campaign[data-bg="own"][data-motion="price"][data-running="true"] .nu-campaign__image{animation:studio-cinema .65s both}
