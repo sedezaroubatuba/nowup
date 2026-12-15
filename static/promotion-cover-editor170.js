@@ -77,12 +77,17 @@ form.addEventListener('change',e=>{if(e.target.name==='cover'){choiceText.textCo
 form.addEventListener('invalid',e=>{if(e.target.name==='cover')picker.open=true},true);
 form.querySelector('[data-fit-photo]')?.addEventListener('click',()=>{form.elements.zoom.value=90;form.elements.offset_x.value=0;form.elements.offset_y.value=0;cycle()});
 form.addEventListener('formdata',e=>{e.formData.set('remove_white',!isOwn()&&remove?.checked?'1':'0');e.formData.set('polish',form.elements.polish?.checked?'1':'0');});
-form.addEventListener('submit',async e=>{if(submitted)return;e.preventDefault();try{
+form.addEventListener('submit',async e=>{e.preventDefault();e.stopImmediatePropagation();if(submitted)return;submitted=true;const submitButton=form.querySelector('button[type=submit]');if(submitButton)submitButton.disabled=true;err.textContent='';try{
+ if(controls&&!controls.hidden)throw Error('Confirme ou cancele o recorte antes de salvar.');
  let blob=null;if(isOwn()){blob=own.files[0];if(blob&&!ownUrl)throw Error('Confira a arte antes de salvar.');if(!blob&&!(form.dataset.studioCover==='own'&&form.dataset.studioSaved))throw Error('Envie uma arte horizontal.');}
  else if(remove?.checked){await initializeCutout();blob=confirmed||(cutout?await toBlob(cutout):null);form.elements.reset_photo.value='0';}
  else form.elements.reset_photo.value='1';
- if(blob){const transfer=new DataTransfer();transfer.items.add(blob instanceof File?blob:new File([blob],'recorte.png',{type:'image/png'}));file.files=transfer.files;}
- submitted=true;form.requestSubmit();
- }catch(ex){err.textContent=ex.message||'Não foi possível confirmar a imagem.'}});
+ const data=new FormData(form);data.set('cover',selected().value);data.set('remove_white',!isOwn()&&remove?.checked?'1':'0');data.set('polish',form.elements.polish?.checked?'1':'0');
+ if(blob)data.set('studio_photo',blob,blob instanceof File?blob.name:'recorte.png');else data.delete('studio_photo');
+ const response=await fetch(form.action,{method:'POST',body:data,credentials:'same-origin',redirect:'follow'});
+ if(!response.ok)throw Error('Não foi possível publicar a capa ('+response.status+'). Tente novamente.');
+ if(!response.redirected||new URL(response.url).pathname!=='/painel/campanhas-animadas')throw Error('Não foi possível confirmar a publicação. Entre novamente se necessário.');
+ location.assign('/painel/campanhas-animadas#ofertas-ativas');
+ }catch(ex){submitted=false;if(submitButton)submitButton.disabled=false;err.textContent=ex.message||'Não foi possível confirmar a imagem.'}},true);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)clearTimeout(timer);else cycle()});cycle();updateCutout();
 })();
