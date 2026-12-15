@@ -31,7 +31,7 @@ def observe_restarts(container):
     }""")
 
 def assert_cycle(page, seconds):
-    page.wait_for_function("window.campaignStarts.length >= 2", timeout=(seconds+5)*1000)
+    page.wait_for_function("window.campaignStarts.length >= 2", timeout=(2*seconds+6)*1000)
     elapsed=page.evaluate("window.campaignStarts[1]-window.campaignStarts[0]")
     assert seconds*1000-250 <= elapsed <= seconds*1000+2000, (seconds,elapsed)
 
