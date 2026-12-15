@@ -65,7 +65,8 @@ def migrate(conn):
     )""")
     conn.execute("""CREATE TABLE IF NOT EXISTS promotion_studio47 (
       product_id INTEGER PRIMARY KEY REFERENCES products(id) ON DELETE CASCADE,
-      cover TEXT NOT NULL
+      cover TEXT NOT NULL,
+      photo TEXT NOT NULL DEFAULT ''
     )""")
     conn.execute("""CREATE INDEX IF NOT EXISTS idx_campaign164_public
       ON animated_campaigns164(store_id,status,starts_at,ends_at)""")
