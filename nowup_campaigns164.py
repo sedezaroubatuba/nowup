@@ -4,13 +4,19 @@ Callers must pass the authenticated identity, never a user ID from a form.
 Transactions are owned by the caller. No checkout or existing promotion writes.
 """
 import re
+import hashlib
 import uuid
 from datetime import datetime, timezone
 from zoneinfo import ZoneInfo
 
 TABLE = "animated_campaigns164"
-MOTIONS = frozenset(("slide", "zoom", "rotate", "light", "rise"))
-BACKGROUNDS = frozenset(f"{n:02d}" for n in range(1, 36))
+MOTIONS = frozenset(["slide","zoom","float","rise","rotate","cinema","price","light","diagonal","reveal","parallax","impact"])
+BACKGROUNDS = frozenset(f"{n:02d}" for n in range(1, 48))
+def studio_cover(product_id):
+    """Stable pseudo-random initial selection; about one quarter luminous."""
+    seed = int(hashlib.sha256(str(product_id).encode()).hexdigest()[:12], 16)
+    return f"{36 + (seed // 4) % 12 if seed % 4 == 0 else 1 + (seed // 4) % 35:02d}"
+
 DURATIONS = frozenset((3, 5, 8, 10))
 STATUSES = frozenset(("draft", "published", "paused"))
 FULL_PLANS = frozenset(("ambos", "completo"))
@@ -56,6 +62,10 @@ def migrate(conn):
       offset_y INTEGER NOT NULL CHECK(offset_y BETWEEN -25 AND 25),
       remove_white INTEGER NOT NULL CHECK(remove_white IN (0,1)),
       polish INTEGER NOT NULL CHECK(polish IN (0,1))
+    )""")
+    conn.execute("""CREATE TABLE IF NOT EXISTS promotion_studio47 (
+      product_id INTEGER PRIMARY KEY REFERENCES products(id) ON DELETE CASCADE,
+      cover TEXT NOT NULL
     )""")
     conn.execute("""CREATE INDEX IF NOT EXISTS idx_campaign164_public
       ON animated_campaigns164(store_id,status,starts_at,ends_at)""")
@@ -113,7 +123,7 @@ def validate(data):
         product_id = int(str(raw_product)) if raw_product else None
     except (ValueError, TypeError):
         raise InvalidCampaign("Configuração inválida") from None
-    if background not in BACKGROUNDS or motion not in MOTIONS or status not in STATUSES or duration not in DURATIONS:
+    if (background not in BACKGROUNDS and not (background == "own" and data.get("kind") == "banner")) or motion not in MOTIONS or status not in STATUSES or duration not in DURATIONS:
         raise InvalidCampaign("Configuração inválida")
     if product_id is not None and not 1 <= product_id <= 9007199254740991:
         raise InvalidCampaign("Produto inválido")
