@@ -72,6 +72,7 @@ if(canvas){
 }
 own?.addEventListener('change',async()=>{const f=own.files[0];if(!f)return;try{if(!['image/png','image/jpeg','image/webp'].includes(f.type)||f.size>5*1024*1024)throw Error('Use PNG, JPEG ou WebP de até 5 MB.');const url=URL.createObjectURL(f);const img=await load(url);if(img.naturalWidth*img.naturalHeight>24000000||img.naturalWidth<=img.naturalHeight){URL.revokeObjectURL(url);throw Error('Escolha uma arte horizontal válida.');}if(ownUrl)URL.revokeObjectURL(ownUrl);ownUrl=url;err.textContent='';cycle()}catch(e){own.value='';err.textContent=e.message||'Imagem inválida.'}});
 form.addEventListener('input',e=>{if(e.target===remove){if(!remove.checked){form.elements.reset_photo.value='1';cycle()}else updateCutout()}else if(e.target===motion||e.target===duration||['zoom','offset_x','offset_y','polish'].includes(e.target.name))cycle()});
+form.addEventListener('click',e=>{if(e.target.matches('input[name=cover]'))picker.open=false;});
 form.addEventListener('change',e=>{if(e.target.name==='cover'){choiceText.textContent=e.target.value==='own'?'Meu próprio banner':'Arte '+e.target.value;picker.open=false;controls&&(controls.hidden=true);if(!isOwn())updateCutout();else cycle();}});
 form.addEventListener('invalid',e=>{if(e.target.name==='cover')picker.open=true},true);
 form.querySelector('[data-fit-photo]')?.addEventListener('click',()=>{form.elements.zoom.value=90;form.elements.offset_x.value=0;form.elements.offset_y.value=0;cycle()});
