@@ -16,7 +16,8 @@
 <a href="/painel/campanhas-animadas#ofertas-ativas">← Todas as promoções</a>
 <h2>{{selected.name}}</h2><p>R$ {{'%.2f'|format(selected.price/100)|replace('.',',')}}</p>
 {% if not selected.image_filename %}<p>Cadastre uma foto no produto para que ele apareça na apresentação animada.</p>{% endif %}
-<form method="post" action="/painel/promocoes-combos/{{selected.id}}/capa">
+<form method="post" enctype="multipart/form-data" action="/painel/promocoes-combos/{{selected.id}}/capa" data-studio-original="{{ ('/uploads/' ~ (selected.image_filename|urlencode)) if selected.image_filename else '' }}" data-studio-saved="{{ ('/uploads/' ~ (selected.promo_studio_photo|urlencode)) if selected.promo_studio_photo else '' }}" data-studio-cover="{{selected.promo_cover167}}">
+<input type="file" name="studio_photo" data-studio-file hidden accept="image/png,image/jpeg,image/webp"><input type="hidden" name="reset_photo" value="0">
 {% set style=selected.promo_style or {} %}
 <div class="nu169-settings" style="display:grid;gap:10px;margin:12px 0">
 <label>Movimento <select name="motion">{% for value,label in [('slide','Deslizante'),('zoom','Zoom premium'),('float','Flutuação'),('rise','Subida'),('rotate','Rotação 3D'),('cinema','Cinematográfico'),('price','Preço em destaque'),('light','Brilho premium'),('diagonal','Diagonal'),('reveal','Revelação'),('parallax','Parallax'),('impact','Impacto completo')] %}<option value="{{value}}" {% if style.get('motion','slide')==value %}selected{% endif %}>{{label}}</option>{% endfor %}</select></label>
@@ -29,10 +30,17 @@
 <label><input type="checkbox" name="remove_white" value="1" {% if style.get('remove_white',1) %}checked{% endif %}> Remover fundo branco (opcional; confira a prévia)</label>
 <label><input type="checkbox" name="polish" value="1" {% if style.get('polish',1) %}checked{% endif %}> Acabamento profissional (luz, contraste e sombra)</label>
 <button type="button" data-fit-photo>Encaixar foto inteira</button>
+<button type="button" data-studio-edit>Editar recorte do produto</button>
+<div data-studio-controls hidden><canvas data-studio-canvas style="display:block;width:min(100%,340px);height:auto;background:repeating-conic-gradient(#ddd 0% 25%,#fff 0% 50%) 0 0/20px 20px;touch-action:none"></canvas>
+<label>Pincel <select data-studio-brush><option value="erase">Borracha</option><option value="restore">Restaurar</option></select></label>
+<label>Tamanho <input type="range" data-studio-size min="3" max="80" value="22"></label>
+<button type="button" data-studio-reset>Refazer recorte automático</button><button type="button" data-studio-confirm>Confirmar recorte</button><button type="button" data-studio-cancel>Cancelar</button></div>
 </div></fieldset>{% endif %}
-<h3>Prévia da apresentação</h3><div data-cover-preview aria-live="off"></div><button type="button" data-play-cover aria-pressed="false">Reproduzir prévia</button>
+<fieldset data-studio-own hidden><legend>Meu próprio banner</legend><label>Arte horizontal pronta <input type="file" data-own-file accept="image/png,image/jpeg,image/webp"></label><p>A arte recebe apenas o movimento, sem preço ou texto sobreposto. Confira a prévia antes de salvar.</p></fieldset>
+<p role="alert" data-studio-error></p><h3>Prévia da apresentação</h3><div data-cover-preview aria-live="off"></div>
 </div>
-<details class="nu169-picker" data-cover-picker><summary>Selecionar modelo (47 capas) · <span data-cover-choice>{{selected.promo_cover167 if selected.promo_cover167 in backgrounds else "Nenhum selecionado"}}</span></summary><div class="nu169-arts">
+<details class="nu169-picker" data-cover-picker><summary>Selecionar modelo (47 capas) · <span data-cover-choice>{{selected.promo_cover167 if (selected.promo_cover167 in backgrounds or selected.promo_cover167 == 'own') else "Nenhum selecionado"}}</span></summary><div class="nu169-arts">
+<label class="nu169-choice"><input type="radio" name="cover" value="own" {% if selected.promo_cover167=='own' %}checked{% endif %}> Meu próprio banner<article class="nu-campaign" data-bg="own" data-kind="banner"><img class="nu-campaign__image" alt="" {% if selected.promo_cover167=='own' and selected.promo_studio_photo %}src="/uploads/{{selected.promo_studio_photo|urlencode}}"{% endif %}></article></label>
 {% for bg in backgrounds %}
 <label class="nu169-choice"><input type="radio" name="cover" value="{{bg}}" {% if selected.promo_cover167|default('')==bg %}checked{% endif %} required> Arte {{bg}}
 <article class="nu-campaign" data-bg="{{bg}}" data-motion="slide" data-running="false">
@@ -51,7 +59,7 @@
 <div class="nu169-list">{% for p in offers %}
 <a class="nu169-row" href="/painel/promocoes-combos?produto={{p.id}}">
 {% if p.image_filename %}<img src="/uploads/{{p.image_filename|urlencode}}" alt="">{% endif %}
-<div><strong>{{p.name}}</strong><small>{{'Combo' if p.is_combo256 else 'Promoção'}} · R$ {{'%.2f'|format(p.price/100)|replace('.',',')}}</small>{% if not p.image_filename %}<small> · Sem foto</small>{% endif %}</div><span>{{'Capa publicada' if p.promo_cover167 in backgrounds else 'Sem capa'}} · Editar capa ›</span></a>
+<div><strong>{{p.name}}</strong><small>{{'Combo' if p.is_combo256 else 'Promoção'}} · R$ {{'%.2f'|format(p.price/100)|replace('.',',')}}</small>{% if not p.image_filename %}<small> · Sem foto</small>{% endif %}</div><span>{{'Capa publicada' if (p.promo_cover167 in backgrounds or p.promo_cover167 == 'own') else 'Sem capa'}} · Editar capa ›</span></a>
 {% else %}<p>Nenhuma promoção ou combo ativo no catálogo.</p>{% endfor %}</div>
 {% endif %}
 <p><a href="/painel/campanhas-animadas">Campanhas, avisos e banners independentes</a></p>
