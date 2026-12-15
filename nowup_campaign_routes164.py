@@ -170,8 +170,11 @@ def promotion_products169(conn, store_id):
             unique.setdefault(item["id"],item)
     styles = {row['product_id']:dict(row) for row in conn.execute(
         'SELECT s.* FROM promotion_style169 s JOIN products p ON p.id=s.product_id WHERE p.professional_id=?', (store_id,))}
+    studio = {row['product_id']:row['cover'] for row in conn.execute(
+        'SELECT s.* FROM promotion_studio47 s JOIN products p ON p.id=s.product_id WHERE p.professional_id=?', (store_id,))}
     for item in unique.values():
         item['promo_style'] = styles.get(item['id'], {})
+        item['promo_cover167'] = studio.get(item['id'], core.studio_cover(item['id']) if item.get('image_filename') and not item.get('sold_by_weight370') else '')
     return store,list(unique.values())
 
 @router.get('/painel/promocoes-combos')
@@ -218,6 +221,7 @@ def save_promotion_cover169(request,product_id,cover,form=None):
             raise HTTPException(404,'Promoção ou combo não encontrado')
         conn.execute('UPDATE products SET promo_cover167=? WHERE id=? AND professional_id=?',
                      (cover,product_id,store_id))
+        conn.execute('INSERT INTO promotion_studio47(product_id,cover) VALUES(?,?) ON CONFLICT(product_id) DO UPDATE SET cover=excluded.cover', (product_id,cover))
         if style:
             conn.execute("""INSERT INTO promotion_style169(product_id,motion,duration,zoom,offset_x,offset_y,remove_white,polish)
               VALUES(?,?,?,?,?,?,?,?) ON CONFLICT(product_id) DO UPDATE SET
@@ -244,7 +248,7 @@ def automatic_offers(conn, store_id):
             photo=item["image_filename"],price_cents=item["price"],old_cents=item["price_cents"] if item["price_cents"]>item["price"] else None,
             background=cover,motion=style.get("motion","slide"),duration=style.get("duration",5),
             zoom=style.get("zoom",90),offset_x=style.get("offset_x",0),offset_y=style.get("offset_y",0),
-            remove_white=bool(style.get("remove_white",0)),polish=bool(style.get("polish",1)),automatic=True,kind="product"))
+            remove_white=bool(style.get("remove_white",1)),polish=bool(style.get("polish",1)),automatic=True,kind="product"))
     return result
 
 def store_presentation(conn, store_id):
