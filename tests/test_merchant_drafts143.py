@@ -146,6 +146,18 @@ def test_create_sends_authorized_request_without_auto_publication(tmp_path):
         res=client.post('/admin/mini-cardapios147/'+draft_id,data={'action':'approve','valid_until':'2099-12-31'},headers={'x-test-role':'admin'},follow_redirects=False)
         assert res.status_code==303
         with db() as c:assert public_shop(c,draft_id)['name']=='Loja 2'
+        from nowup_merchant_drafts143 import annual_validity,today_br
+        # Annual confirmation remains admin-only and ignores an accidental manual date.
+        res=client.post('/admin/mini-cardapios147/'+draft_id,data={'action':'approve_annual'},headers={'x-test-role':'professional'},follow_redirects=False)
+        assert res.status_code==403
+        with db() as c:
+            c.execute("UPDATE merchant_draft_public147 SET valid_until='2000-01-01' WHERE draft_id=?",(draft_id,))
+        res=client.post('/admin/mini-cardapios147/'+draft_id,data={'action':'approve_annual','valid_until':'2000-01-01'},headers={'x-test-role':'admin'},follow_redirects=False)
+        assert res.status_code==303
+        with db() as c:
+            assert public_shop(c,draft_id)['name']=='Loja 2'
+            assert approval_queue(c)[0]['valid_until']==annual_validity(today_br()).isoformat()
+
 
 
 def test_showcase_requires_approval_category_and_matching_city():
@@ -247,3 +259,18 @@ def test_home_search_uses_filtered_results_and_includes_approved_mini_stores():
             assert client.get('/api/busca177',params={'q':'Bela','city':'Santos'}).json()['stores']==[]
             with db() as c:c.execute("UPDATE merchant_draft_public147 SET state='paused'")
             assert client.get('/api/busca177',params={'q':'Bela','city':'Ubatuba'}).json()['stores']==[]
+
+
+def test_annual_validity_and_admin_expired_ui():
+    from datetime import date
+    from pathlib import Path
+    from jinja2 import Environment
+    from nowup_merchant_drafts143 import annual_validity
+    assert annual_validity(date(2026,12,11))==date(2027,12,11)
+    assert annual_validity(date(2028,2,29))==date(2029,2,28)
+    template=Environment(autoescape=True).from_string(Path("templates/merchant_mini_admin147.html").read_text(encoding="utf-8"))
+    html=template.render(today="2026-12-11",annual_until="2027-12-11",monthly_until="2027-01-10",demo_rows=[],showcase_categories=[dict(slug="mercearia",name="Mercearia")],rows=[dict(id="store",name="Teste",principal_name="Titular",plan_kind="showcase",subscription_request="showcase",state="active",valid_until="2026-12-10",category_slug="mercearia")])
+    assert "Vencida" in html and "11/12/2027" in html
+    assert 'value="approve_annual"' in html
+    assert 'value="mercearia" selected' in html
+    assert 'value="2027-01-10"' in html

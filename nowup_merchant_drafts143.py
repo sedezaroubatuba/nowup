@@ -7,7 +7,7 @@ import base64
 from io import BytesIO
 from PIL import Image, ImageOps, UnidentifiedImageError
 from decimal import Decimal
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from zoneinfo import ZoneInfo
 from fastapi import Request, Form, File, UploadFile, HTTPException
 from fastapi.responses import RedirectResponse, Response
@@ -65,10 +65,11 @@ def approval_queue(conn):
     return conn.execute("""SELECT d.id,d.name,d.plan_kind,
         COALESCE(p.state,'draft') AS state,COALESCE(p.valid_until,'') AS valid_until,
         COALESCE(b.subscription_request,'') AS subscription_request,
-        pro.display_name AS principal_name
+        pro.display_name AS principal_name, COALESCE(sc.category_slug,'') AS category_slug
         FROM merchant_drafts143 d
         LEFT JOIN merchant_draft_public147 p ON p.draft_id=d.id
         LEFT JOIN merchant_draft_brand143 b ON b.draft_id=d.id
+        LEFT JOIN merchant_draft_showcase151 sc ON sc.draft_id=d.id
         LEFT JOIN professionals pro ON pro.user_id=d.owner_user_id
         ORDER BY d.created_at DESC,d.id""").fetchall()
 
@@ -110,6 +111,13 @@ def encode_photo(raw):
 
 def today_br():
     return datetime.now(ZoneInfo("America/Sao_Paulo")).date()
+
+def annual_validity(day):
+    """Calendar year after confirmed annual payment, including leap days."""
+    try:
+        return day.replace(year=day.year+1)
+    except ValueError:
+        return day.replace(year=day.year+1, day=28)
 
 def sales_month(raw):
     try:
@@ -307,20 +315,26 @@ def install(g):
         require_user(request,"admin");conn=db()
         try:
             rows=approval_queue(conn)
-            return templates.TemplateResponse("merchant_mini_admin147.html",{"request":request,"rows":rows,"demo_rows":mini_demos.admin_rows(conn),"today":today_br().isoformat(),"showcase_categories":conn.execute("SELECT slug,name FROM categories WHERE active=1 ORDER BY name").fetchall()},headers=headers)
+            return templates.TemplateResponse("merchant_mini_admin147.html",{"request":request,"rows":rows,"demo_rows":mini_demos.admin_rows(conn),"today":today_br().isoformat(),"annual_until":annual_validity(today_br()).isoformat(),"monthly_until":(today_br()+timedelta(days=30)).isoformat(),"showcase_categories":conn.execute("SELECT slug,name FROM categories WHERE active=1 ORDER BY name").fetchall()},headers=headers)
         finally:conn.close()
 
     @app.post("/admin/mini-cardapios147/{draft_id}")
     def admin_decision(request:Request,draft_id:str,action:str=Form(...),valid_until:str=Form(""),category_slug:str=Form("")):
         require_user(request,"admin");conn=db()
         try:
-            if action=="approve":
+            if action in ("approve","approve_annual"):
+                today=today_br()
+                if action=="approve_annual":
+                    # Explicit administrator confirmation; not a payment gateway event.
+                    valid_until=annual_validity(today).isoformat()
                 try:
                     day=date.fromisoformat(valid_until)
-                    if day<today_br() or day.isoformat()!=valid_until:raise ValueError()
+                    if day<today or day.isoformat()!=valid_until:raise ValueError()
                 except ValueError:raise HTTPException(400,"Validade inválida.")
-                row=conn.execute("SELECT d.id,d.plan_kind FROM merchant_drafts143 d JOIN merchant_draft_public147 p ON p.draft_id=d.id JOIN merchant_draft_brand143 b ON b.draft_id=d.id JOIN professionals pro ON pro.user_id=d.owner_user_id JOIN users u ON u.id=d.owner_user_id WHERE d.id=? AND d.plan_kind IN ('simple','showcase') AND b.subscription_request=d.plan_kind AND p.state IN ('pending','active') AND pro.blocked=0 AND pro.admission_status='approved' AND u.is_active=1",(draft_id,)).fetchone()
+                row=conn.execute("SELECT d.id,d.plan_kind,p.valid_until FROM merchant_drafts143 d JOIN merchant_draft_public147 p ON p.draft_id=d.id JOIN merchant_draft_brand143 b ON b.draft_id=d.id JOIN professionals pro ON pro.user_id=d.owner_user_id JOIN users u ON u.id=d.owner_user_id WHERE d.id=? AND d.plan_kind IN ('simple','showcase') AND b.subscription_request=d.plan_kind AND p.state IN ('pending','active') AND pro.blocked=0 AND pro.admission_status='approved' AND u.is_active=1",(draft_id,)).fetchone()
                 if not row:raise HTTPException(400,"Comércio não elegível.")
+                if action=="approve_annual" and row["valid_until"]>valid_until:
+                    valid_until=row["valid_until"]
                 if row["plan_kind"]=="showcase":
                     if not conn.execute("SELECT 1 FROM categories WHERE active=1 AND slug=?",(category_slug,)).fetchone():raise HTTPException(400,"Selecione uma categoria ativa da vitrine.")
                     conn.execute("DELETE FROM merchant_draft_showcase151 WHERE draft_id=?",(draft_id,))
