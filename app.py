@@ -308,6 +308,10 @@ def current_user(request: Request):
     finally:conn.close()
     if cookie345 == MERCHANT_SESSION_COOKIE and row and row['role'] != 'professional':
         row = None
+    # Never interpret a marketplace customer as the merchant when the merchant cookie is absent.
+    from nowup_storeaccounts345 import merchant_entry
+    if merchant_entry(request) and row and row['role'] != 'professional':
+        row = None
     # Public marketplace and customer entry must not inherit a merchant/admin
     # interface simply because the browser has a management session.
     path = request.url.path
